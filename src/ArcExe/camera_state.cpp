@@ -1,0 +1,173 @@
+// camera_state.cpp - the overview camera (game state 8, key F5).
+//
+// F5 on the field enters state 8. EnterOverview saves the camera and sets
+// new goals: north up, straight down (pitch -90), high above the leader.
+// The view's own smoothing (CArcturusView::UpdateField) then flies the
+// camera there. Once it has arrived, a cancel key or click starts the way
+// back (LeaveOverview), and when the pitch is back within half a degree
+// of the saved one, the game returns to the field (state 0).
+
+#include "Common.h"
+#include "App.h"
+#include "Input.h"
+#include "Controller.h"
+#include "Actor.h"
+#include "RC.h"
+#include "Texture.h"
+#include "ArcturusView.h"
+#include "ArcturusFrame.h"
+#include "3dContext.h"
+#include "SceneManager.h"
+#include "Actor2d.h"
+
+// Declared in reverse of the original's .bss order (precompiled-header layout).
+// Compared with the sky texture name. Nothing writes it, so it is always
+// the empty string, and the test means "the view has a sky".
+#if defined(ARC_RELEASE_ROTP) || defined(ARC_FAMILY_2001)
+// RotP and the 2001 family compare against the "" literal instead of a
+// variable, so this has no storage of its own there.
+#define s_noSky ""
+#else
+char s_noSky[4];
+#endif
+
+// The fog was on when the overview started (the overview turns
+// it off and LeaveOverview puts it back).
+bool s_fogWasOn;
+
+void CArcturusFrame::UpdateOverview()
+{
+    int mouseX;
+    int mouseY;
+
+    if (IsKeyDown(VK_ESCAPE) && ConfirmQuit() == IDYES)
+    {
+        g_sceneManager.ChangeScene("title");
+        return;
+    }
+
+    // Read but not used.
+    mouseX = g_mouse.GetX();
+    mouseY = g_mouse.GetY();
+
+    // The cancel keys only work once the camera is high enough (within
+    // one unit of the goal set by EnterOverview) and the way back has not
+    // started yet.
+    // (The compiler keeps the GetDistance result in a temporary while it
+    // calls GetWorld for the right side.)
+    if (((CArcturusView*)GetView())->GetDistance()
+            >= 600.0f - GetWorld()->m_focus->m_pos.y - 1.0f
+        && m_overviewTime == -1.0f)
+    {
+        if (g_mouse.GetRightButton() == KEY_PRESSED
+            || g_mouse.GetLeftButton() == KEY_PRESSED
+            || g_keyPad->GetButton(BUTTON_ACTION0) == KEY_PRESSED
+            || g_keyPad->GetButton(BUTTON_ACTION0) == KEY_DOUBLE
+            || g_keyPad->GetButton(BUTTON_ACTION1) == KEY_PRESSED
+            || g_keyPad->GetButton(BUTTON_ACTION1) == KEY_DOUBLE
+            || IsKeyDown(VK_F5)
+#if defined(ARC_FAMILY_2001)
+            // The 2001 family tests F1 and F2 in the same condition.
+            || IsKeyDown(VK_F1) || IsKeyDown(VK_F2))
+        {
+            ResetFrameTimer();
+            LeaveOverview();
+        }
+#else
+            )
+        {
+            ResetFrameTimer();
+            LeaveOverview();
+        }
+        else if (IsKeyDown(VK_F1) || IsKeyDown(VK_F2))
+        {
+            ResetFrameTimer();
+            LeaveOverview();
+        }
+#endif
+    }
+
+    // On the way back: count the frames, and return to the field when
+    // the pitch is close to the saved one.
+    if (m_overviewTime != -1.0f)
+    {
+        m_overviewTime += 1.0f;
+        if (((CArcturusView*)GetView())->GetPitch() - 0.5f < m_savedPitch
+            && ((CArcturusView*)GetView())->GetPitch() + 0.5f > m_savedPitch)
+        {
+            ChangeState(0);
+            return;
+        }
+    }
+
+    ((CArcturusView*)GetView())->UpdateField();
+    UpdateEffects();
+
+    if (WaitFrame())
+    {
+        m_rc->Clear(1);
+        if (m_rc->BeginScene())
+        {
+            g_pickList.Clear();
+            if (((CArcturusView*)GetView())->m_keyLock == 0
+                || ((CArcturusView*)GetView())->m_noMap == 0)
+            {
+                if (((CArcturusView*)GetView())->m_skyName != s_noSky)
+                {
+                    m_rc->DrawSky(((CArcturusView*)GetView())->GetYaw(),
+                        ((CArcturusView*)GetView())->GetPitch(),
+                        g_textures.GetOrLoad(
+                            ((CArcturusView*)GetView())->m_skyName.c_str(), 0));
+                }
+            }
+            ((CArcturusView*)GetView())->DrawPlain(m_rc);
+            DrawCompass();
+            DrawTimeAttack();
+            m_rc->EndScene();
+        }
+        CheckScreenshot();
+        m_rc->Present();
+    }
+}
+
+void CArcturusFrame::EnterOverview()
+{
+    int yaw;
+
+    s_fogWasOn = false;
+
+    m_savedYaw = ((CArcturusView*)GetView())->GetYaw();
+    m_savedDistance = ((CArcturusView*)GetView())->GetGoalDistance();
+    m_savedPitch = ((CArcturusView*)GetView())->GetPitch();
+    m_savedDistanceStep = ((CArcturusView*)GetView())->m_distanceStep;
+    ((CArcturusView*)GetView())->m_distanceStep = 20.0f;
+
+    // Turn the camera so that the map's north is up.
+    yaw = -m_compassAngle;
+    while (yaw >= 360)
+        yaw -= 360;
+    while (yaw < 0)
+        yaw += 360;
+    ((CArcturusView*)GetView())->SetGoalYaw((float)yaw);
+    ((CArcturusView*)GetView())->SetGoalDistance(
+        600.0f - GetWorld()->m_focus->m_pos.y);
+    ((CArcturusView*)GetView())->SetGoalPitch(-90.0f);
+
+    m_overviewTime = -1.0f;
+
+    if (g_fogEnabled)
+    {
+        s_fogWasOn = true;
+        m_rc->SetFog(0);
+    }
+}
+
+void CArcturusFrame::LeaveOverview()
+{
+    ((CArcturusView*)GetView())->SetGoalYaw(m_savedYaw);
+    ((CArcturusView*)GetView())->SetGoalDistance(m_savedDistance);
+    ((CArcturusView*)GetView())->SetGoalPitch(m_savedPitch);
+    ((CArcturusView*)GetView())->m_distanceStep = m_savedDistanceStep;
+    m_rc->SetFog(s_fogWasOn);
+    m_overviewTime = 0;
+}

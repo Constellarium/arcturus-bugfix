@@ -1,0 +1,26 @@
+# Build kit output: work files and the Wine prefix (build/), the finished
+# executables (output/), and the reports written to the repository root.
+/build/
+/output/
+/RESULTS.txt
+/BUILD-LOG.txt
+
+# prerequisites/ holds your own game executables and Microsoft toolchain
+# files, which must never be committed. Only its README files are tracked.
+/prerequisites/**
+!/prerequisites/**/
+!/prerequisites/**/README.md
+
+# Compiler and linker leftovers, in case anything is built outside build/.
+*.obj
+*.pch
+*.pdb
+*.ilk
+*.exp
+
+# Editor and OS clutter
+*~
+.*.swp
+Thumbs.db
+desktop.ini
+.DS_Store

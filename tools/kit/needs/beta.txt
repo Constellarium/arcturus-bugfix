@@ -1,0 +1,11 @@
+beta (Korea Beta, Feb 2000) needs:
+  1. Your ArcturusDx.exe from the Korean Beta (Feb 2000)
+       SHA-1 a6107ea954ddbe8251eac651dc89f7f805aaea9e
+  2. Visual Studio 6.0 CD1: the whole VC98 folder
+  3. Visual Studio 6.0 Service Pack 3 disc: the whole ENU folder
+       (ENU\VC98\BIN and ENU\OS\SYSTEM\MSVCEP.DLL)
+  4. Visual Studio 6.0 CD3: the whole folder
+       "Visual Studio 6.0 Service Pack 5" (SP5 LIBC.LIB, MSPDB60.DLL)
+       MSDIS110.DLL is in COMMON\MSDEV98\BIN on the SP4 disc if the SP5
+       folder does not have it.
+  5. DirectX 7.0 or 7.0a SDK: the whole DXF folder
