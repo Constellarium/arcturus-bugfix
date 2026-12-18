@@ -26,6 +26,25 @@ void HwConfig_Open(void);
 unsigned char *g_button_images[3]; /* DAT_00414430, DAT_00414434, DAT_00414438 */
 int g_button_stride;            /* DAT_0041443c */
 int g_button_total;             /* DAT_00414440 */
+#if defined(ARC_RELEASE_KOREAN)
+ButtonObj::ButtonObj(long a_left, long a_top, long a_right, long a_bottom,
+    const char *a_keyword, unsigned long a_visible)
+    : UiObj()
+{
+    left = a_left;
+    top = a_top;
+    right = a_right;
+    bottom = a_bottom;
+    visible = a_visible;
+    fade = 0.0f;
+    fade_speed = 0.0f;
+    strcpy(keyword, a_keyword);
+    if (g_button_images[0] == 0)
+        CacheBitmaps("images/normal.bmp", "images/selected.bmp",
+            "images/hide.bmp");
+    g_button_total = g_button_total + 1;
+}
+#else
 
 ButtonObj::ButtonObj(long a_left, long a_top, long a_right, long a_bottom,
     const char *a_keyword, unsigned long a_visible)
@@ -65,6 +84,7 @@ ButtonObj::ButtonObj(long a_left, long a_top, long a_right, long a_bottom,
             "images/hide.bmp");
     g_button_total = g_button_total + 1;
 }
+#endif
 
 ButtonObj::~ButtonObj()
 {
@@ -95,6 +115,7 @@ unsigned char ButtonObj::Hit(long x, long y)
     }
     return 0;
 }
+#if !defined(ARC_RELEASE_KOREAN)
 
 /*
    product is copied with strncpy of 0x26 bytes into a zeroed 0x40-byte
@@ -128,6 +149,7 @@ char Uninstall_Read(char *dst, unsigned long dst_size, const char *product)
     }
     return 0;
 }
+#endif
 
 /* Byte copy. strcpy's intrinsic is rep movs; the original walks bytes.
    Written at each site: /Ob1 does not inline a static function. */
@@ -143,6 +165,43 @@ char Uninstall_Read(char *dst, unsigned long dst_size, const char *product)
             move_d = move_d + 1; \
         } while (move_c != 0); \
     } while (0)
+#if defined(ARC_RELEASE_KOREAN)
+int ButtonObj::Expand(const char *src, char *dst)
+{
+    char temp[0x104];
+    char *mark;
+    int drive;
+
+    strcpy(dst, src);
+    while ((mark = strchr(dst, '%')) != 0) {
+        if (memcmp(mark, "%GAMEDIR", 8) == 0) {
+            InstallPath_Read(temp, 0x104);
+            strcat(temp, mark + 8);
+            strcpy(mark, temp);
+        }
+        if (memcmp(mark, "%DISK", 5) == 0) {
+            drive = Disc_Find((int)(signed char)mark[5] - 0x30);
+            while (drive < 0) {
+                sprintf(temp, "%c \xb9\xf8 \xb5\xf0\xbd\xba\xc5\xa9\xb8\xa6 \xb3\xd6\xbe\xee\xc1\xd6\xbc\xbc\xbf\xe4.",
+                    (int)(signed char)mark[5]);
+                if (MessageBoxA(g_hwnd, temp, "\xbe\xcb\xb8\xb2",
+                        MB_OKCANCEL) == IDCANCEL)
+                    return 0;
+                drive = Disc_Find((int)(signed char)mark[5] - 0x30);
+            }
+            sprintf(temp, "%c:", drive);
+            strcat(temp, mark + 6);
+            strcpy(mark, temp);
+        }
+        if (memcmp(mark, "%WINDIR", 7) == 0) {
+            GetWindowsDirectoryA(temp, 0x104);
+            strcat(temp, mark + 7);
+            strcpy(mark, temp);
+        }
+    }
+    return 1;
+}
+#else
 
 /* thiscall, ret 8. this is never read.
    Each '%' is tested against every token, in order, on the same address.
@@ -201,6 +260,67 @@ int ButtonObj::Expand(const char *src, char *dst)
         }
     }
 }
+#endif
+
+#if defined(ARC_RELEASE_KOREAN)
+int ButtonObj::Click(void)
+{
+    char expanded[0x104];
+    char scratch[0x104];
+    HKEY key;
+    LONG status;
+    LONG size;
+
+    if (memcmp(keyword, "url::", 5) == 0) {
+        status = RegOpenKeyExA(HKEY_CLASSES_ROOT,
+            "htmlfile\\shell\\open\\command", 0, 0x20019, &key);
+        if (status != 0)
+            return 0;
+        size = 0x104;
+        if (RegQueryValueA(key, NULL, scratch, &size) == 0) {
+            sprintf(expanded, "%s %s", scratch, keyword + 5);
+            WinExec(expanded, SW_SHOWNORMAL);
+        }
+        RegCloseKey(key);
+        return 0;
+    }
+
+    if (memcmp(keyword, "exec::", 6) == 0) {
+        if (Expand(keyword + 6, expanded) == 0)
+            return 0;
+#if defined(ARC_RELEASE_ROTP)
+        {
+            size_t len;
+
+            len = strlen(expanded) - strlen(strrchr(expanded, '\\')) + 1;
+            memcpy(scratch, expanded, len);
+        }
+        SetCurrentDirectoryA(scratch);
+#endif
+        WinExec(expanded, SW_SHOWNORMAL);
+        return 1;
+    }
+
+    if (memcmp(keyword, "exit", 4) == 0)
+        return 1;
+
+    if (memcmp(keyword, "open::", 6) == 0) {
+        if (Expand(keyword + 6, expanded) == 0)
+            return 0;
+        ShellExecuteA(g_hwnd, "open", expanded, NULL, NULL,
+            SW_SHOWNORMAL);
+        return 0;
+    }
+
+    if (memcmp(keyword, "hwconfig", 8) == 0) {
+        HwConfig_Open();
+        return 0;
+    }
+
+    MessageBoxA(NULL, keyword, "click", MB_OK);
+    return 0;
+}
+#else
 
 /* thiscall, no stack args. Vtable slot of ButtonObj
    and UnselObj. */
@@ -296,6 +416,70 @@ int ButtonObj::Click(void)
     MessageBoxA(NULL, keyword, "click", MB_OK);
     return 0;
 }
+#endif
+
+#if defined(ARC_RELEASE_KOREAN)
+template<class T> inline T __fastcall Min(T a, T b) { return a > b ? b : a; }
+template<class T> inline T __fastcall Max(T a, T b) { return a < b ? b : a; }
+
+int ButtonObj::Blit(unsigned char *dest, int dest_stride, int extra, float dt)
+{
+    float kept;
+    register int weight;
+    int mode;
+    int y;
+    int x;
+    int src_off;
+    int dest_off;
+    int pixel;
+
+    (void)extra;
+
+    mode = -1;
+
+    kept = Max(0.0f, Min(this->fade + dt * this->fade_speed, 1.0f));
+    this->fade = kept;
+
+    weight = (int)(255.0f * kept);
+
+    if (kept == 0.0f || kept == 255.0f || visible == 0) {
+        if (visible != 0) {
+            if (kept == 0.0f)
+                mode = 0;
+            else
+                mode = 1;
+        } else
+            mode = 2;
+    }
+
+    dest_off = top * dest_stride;
+    src_off = top * g_button_stride;
+    for (y = top; y < bottom; y++, dest_off += dest_stride, src_off += g_button_stride) {
+        for (x = left * 3; x < right * 3; x++) {
+            if (mode >= 0)
+                pixel = g_button_images[mode][src_off + x];
+            else {
+                int normal_byte;
+                int selected_byte;
+
+                normal_byte = g_button_images[0][src_off + x];
+                selected_byte = g_button_images[1][src_off + x];
+                pixel = (normal_byte * (255 - weight) +
+                    selected_byte * weight) >> 8;
+            }
+            dest[dest_off + x] = (unsigned char)pixel;
+        }
+    }
+
+    if (this->fade > 0.0f && this->fade_speed < 0.0f)
+        goto yes;
+    if (this->fade < 1.0f && this->fade_speed > 0.0f)
+        goto yes;
+    return 0;
+yes:
+    return 1;
+}
+#endif
 
 
 /* ButtonObj::Blit, CacheBitmaps and the wallpaper continue in ui_draw.c

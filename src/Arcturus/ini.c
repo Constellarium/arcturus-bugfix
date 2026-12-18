@@ -4,12 +4,6 @@
 #pragma warning(disable: 4234)
 
 /* Slot +8 is read_byte. A free-function pointer does not pass this in ecx. */
-class StreamByte {
-public:
-    virtual void destroy(void);
-    virtual int read(void *dst, int count);
-    virtual int read_byte(void);
-};
 
 extern "C" {
 /*
@@ -28,31 +22,9 @@ extern "C" {
 /* Skips bytes in 0..0x1f. Copies bytes >= 0x20 into dst, up to cap-1,
    then drains the rest of the line. Returns 1 when a line was stored
    and 0 when the stream ends first. A byte < 0 is end-of-stream. */
-int Ini_ReadLine(Stream *stream, char *dst, int cap)
-{
-    int n;
-    int ch;
-
-    n = 0;
-    ch = ((StreamByte *)stream)->read_byte();
-    for (;;) {
-        if (ch >= 0x20) {
-            do {
-                if (n < cap - 1) {
-                    dst[n] = (char)ch;
-                    n = n + 1;
-                }
-                ch = ((StreamByte *)stream)->read_byte();
-            } while (ch >= 0x20);
-            dst[n] = 0;
-            return 1;
-        }
-        if (ch < 0)
-            break;
-        ch = ((StreamByte *)stream)->read_byte();
-    }
-    return 0;
-}
+#if !defined(ARC_RELEASE_ROTP)
+#include "ini_line.c"
+#endif
 
 /* There is no check that a token fits in 0x40 bytes: the copy writes
    len bytes and a NUL at that offset. A missing '(' is not tested; the

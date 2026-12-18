@@ -10,3 +10,7 @@ limited (Korea Jan 2001, Limited Edition 6CD) needs:
   5. DirectX 8.1 SDK (dx81sdk_full.exe, a ZIP self-extractor): the whole
        include and lib folders of its DXSDK folder
   6. DirectX 7.0 or 7.0a SDK: the whole DXF folder
+
+The Limited Edition launcher (limited-launcher) also needs its arcturus.exe
+(SHA-1 1e4fea4a22543d6edf5c594d8dda1ab9c8fab3db), the SP5 compiler (SP5 +
+Processor Pack) and DirectX 8.0 SDK lib\ddraw.lib and lib\dxguid.lib.

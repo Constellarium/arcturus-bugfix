@@ -123,6 +123,254 @@ void Settings_PushControls(HWND hwnd, Settings *self)
     SendDlgItemMessageA(hwnd, 0x3f4, 0xf1, self->wFogRender, 0);
     SendDlgItemMessageA(hwnd, 0x3f5, 0xf1, self->TexelShift, 0);
 }
+#if defined(ARC_RELEASE_KOREAN) && !defined(ARC_RELEASE_E3)
+EXTERN_C int _access(const char *path, int mode);
+
+static char g_dxdiag_path[0x80];
+
+char *DxDiag_Path(void)
+{
+    GetSystemDirectoryA(g_dxdiag_path, 0x80);
+    if (strlen(g_dxdiag_path) != 0 &&
+        g_dxdiag_path[strlen(g_dxdiag_path) - 1] != '\\')
+        strcat(g_dxdiag_path, "\\");
+    strcat(g_dxdiag_path, "dxdiag.exe");
+    if (_access(g_dxdiag_path, 0) == 0)
+        return g_dxdiag_path;
+    return 0;
+}
+
+#endif
+
+#if defined(ARC_RELEASE_KOREAN)
+extern "C" int HWCONFIG_STDCALL HwConfig_DlgProc(void *hwnd_arg,
+    unsigned int msg, unsigned long wp, long lp)
+{
+    char device_name[0x80];
+    char mode_text[0x80];
+    int detail[6];
+    char mark;
+    HWND hwnd;
+    struct VideoMode *mode;
+    struct NameNode *driver;
+    LRESULT sel;
+    LRESULT found;
+    int id;
+    int off;
+    unsigned long packed;
+    char *tl;
+
+    switch (msg) {
+    case 0x110:
+        hwnd = (HWND)hwnd_arg;
+#if !defined(ARC_RELEASE_E3)
+        if (DxDiag_Path() == 0)
+            SendDlgItemMessageA(hwnd, 3, WM_CLOSE, 0, 0);
+#endif
+        g_device_sel = -1;
+        g_settings.Reset();
+        g_settings.Load(
+            "HKEY_LOCAL_MACHINE\\Software\\ProjectArcturus\\Arcturus");
+        if (g_modes == 0)
+            Device_Enumerate();
+        Settings_PushControls(hwnd, &g_settings);
+        for (mode = g_modes; mode != 0; mode = mode->next) {
+            found = SendDlgItemMessageA(hwnd, 1000, 0x14c, (WPARAM)-1,
+                (LPARAM)mode->name);
+            if (found == -1) {
+                SendDlgItemMessageA(hwnd, 1000, 0x143, 0,
+                    (LPARAM)mode->name);
+            }
+        }
+        SendDlgItemMessageA(hwnd, 1000, 0x14e, 0, 0);
+        SendDlgItemMessageA(hwnd, 1000, 0x14d, (WPARAM)-1,
+            (LPARAM)g_settings.deviceName);
+        SendMessageA(hwnd, 0x111, 1000, 0);
+        if (g_settings.isFullScreenMode == 0) {
+            SendDlgItemMessageA(hwnd, 0x3e9, 0x14d, (WPARAM)-1,
+                (LPARAM)"Window Mode");
+        } else {
+            sprintf(mode_text, "%d x %d x %d",
+                (int)g_settings.Width,
+                (int)g_settings.Height,
+                (int)g_settings.BitPerPixel);
+            SendDlgItemMessageA(hwnd, 0x3e9, 0x14d, (WPARAM)-1,
+                (LPARAM)mode_text);
+        }
+        for (off = 0; off < 0x10; off += 4) {
+            *(unsigned char **)((char *)g_previews + off) =
+                (unsigned char *)Bmp_Load(
+                    *(const char **)((char *)g_preview_names + off),
+                    &g_preview_w, &g_dlg_preview_cy);
+        }
+        g_preview_header.biCompression = 0;
+        g_preview_header.biSizeImage = 0;
+        g_preview_header.biClrUsed = 0;
+        g_preview_header.biSize = 0x28;
+        g_preview_header.biPlanes = 1;
+        g_preview_header.biBitCount = 0x18;
+        g_preview_header.biWidth = g_preview_w;
+        g_preview_header.biHeight = -g_dlg_preview_cy;
+        goto ret1;
+
+    case 0x2b:
+        if (wp == 0x3fe) {
+            int index;
+            long height;
+            HDC hdc;
+
+            hwnd = (HWND)hwnd_arg;
+            index = SendDlgItemMessageA(hwnd, 0x3f2, 0xf0, 0, 0) ? 2 : 0;
+            index |= SendDlgItemMessageA(hwnd, 0x3f3, 0xf0, 0, 0) ? 1 : 0;
+            height = -g_preview_header.biHeight;
+            hdc = *(HDC *)((char *)lp + 0x18);
+            SetDIBitsToDevice(hdc, 0, 0,
+                (DWORD)g_preview_header.biWidth, (DWORD)height,
+                0, (int)height, (UINT)height, (UINT)height,
+                g_previews[index], (BITMAPINFO *)&g_preview_header, 0);
+        }
+    default:
+        return 0;
+
+    case 0x4e:
+        hwnd = (HWND)hwnd_arg;
+        if (*(int *)((char *)lp + 4) != 0x3f9 ||
+            *(int *)((char *)lp + 8) != -16)
+            goto ret1;
+        sel = SendDlgItemMessageA(hwnd, 0x3f9, 0x400, 0, 0);
+        if (sel != 2 && sel != 4)
+            goto ret1;
+        SendDlgItemMessageA(hwnd, 0x3f9, 0x405, 1, sel + 1);
+        return 1;
+
+    case 0x111:
+        hwnd = (HWND)hwnd_arg;
+        id = (int)(wp & 0xffff);
+        switch (id) {
+        case 1:
+            goto ok_button;
+        case 2:
+            VideoModes_Free();
+            EndDialog(hwnd, 0);
+            return 1;
+#if !defined(ARC_RELEASE_E3)
+        case 3:
+            WinExec(DxDiag_Path(), SW_SHOWNORMAL);
+            return 1;
+#endif
+        case 1000:
+            goto device_change;
+        case 0x3fa:
+            g_device_sel = -1;
+            g_settings.Reset();
+            Settings_PushControls(hwnd, &g_settings);
+            SendMessageA(hwnd, 0x111, 1000, 0);
+            return 1;
+        case 0x3f2:
+        case 0x3f3:
+            InvalidateRect(hwnd, 0, 1);
+            break;
+        }
+ret1:
+        return 1;
+
+ok_button:
+        sel = SendDlgItemMessageA(hwnd, 1000, 0x147, 0, 0);
+        SendDlgItemMessageA(hwnd, 1000, 0x148, (WPARAM)sel,
+            (LPARAM)device_name);
+        sel = SendDlgItemMessageA(hwnd, 0x3e9, 0x147, 0, 0);
+        SendDlgItemMessageA(hwnd, 0x3e9, 0x148, (WPARAM)sel,
+            (LPARAM)mode_text);
+        mode = g_modes;
+        if (g_modes != 0)
+        for (; mode != 0; mode = mode->next) {
+            if (strcmp(mode->name, device_name) != 0)
+                continue;
+            if (strcmp(mode->mode, mode_text) != 0)
+                continue;
+            if (strstr(mode->description, "T&L") != 0)
+                continue;
+            memcpy(g_settings.guidDevice, mode->guidDevice, 16);
+            memcpy(g_settings.guidDriver, mode->guidDriver, 16);
+            strcpy(g_settings.deviceName, mode->name);
+            if (strstr(mode_text, "ode") != 0) {
+                g_settings.isFullScreenMode = 0;
+                g_settings.Width = 0x280;
+                g_settings.Height = 0x1e0;
+                g_settings.BitPerPixel = 0x10;
+            } else {
+                g_settings.isFullScreenMode = 1;
+                sscanf(mode_text, "%d %c %d %c %d",
+                    (int *)&g_settings.Width, &mark,
+                    (int *)&g_settings.Height, &mark,
+                    (int *)&g_settings.BitPerPixel);
+            }
+        }
+        g_settings.Filtering = (unsigned long)SendDlgItemMessageA(
+            hwnd, 0x3f2, 0xf0, 0, 0);
+        g_settings.SprFiltering = (unsigned long)SendDlgItemMessageA(
+            hwnd, 0x3f3, 0xf0, 0, 0);
+        g_settings.zBufferSort = (unsigned long)(
+            SendDlgItemMessageA(hwnd, 0x3f7, 0xf0, 0, 0) == 0);
+        g_settings.wFogRender = (unsigned long)SendDlgItemMessageA(
+            hwnd, 0x3f4, 0xf0, 0, 0);
+        g_settings.TexelShift = (unsigned long)SendDlgItemMessageA(
+            hwnd, 0x3f5, 0xf0, 0, 0);
+        sel = SendDlgItemMessageA(hwnd, 0x3f9, 0x400, 0, 0);
+        {
+            int *row;
+
+            row = detail;
+            row[0] = 6;
+            row[1] = 5;
+            row[2] = 0;
+            row[3] = 4;
+            row[4] = 0;
+            row[5] = 0;
+            packed = (unsigned long)row[sel];
+        }
+        g_settings.SingleDecal = packed & 1;
+        g_settings.isLowResTexture = (packed >> 2) & 1;
+        g_settings.isLowResSprite = (packed >> 1) & 1;
+        g_settings.Save(
+            "HKEY_LOCAL_MACHINE\\Software\\ProjectArcturus\\Arcturus");
+        VideoModes_Free();
+        EndDialog(hwnd, 1);
+        return 1;
+
+device_change:
+        sel = SendDlgItemMessageA(hwnd, 1000, 0x147, 0, 0);
+        if (g_device_sel == (long)sel)
+            goto ret1;
+        g_device_sel = (long)sel;
+        SendDlgItemMessageA(hwnd, 1000, 0x148, (WPARAM)sel,
+            (LPARAM)mode_text);
+        SendDlgItemMessageA(hwnd, 0x3e9, 0x14b, 0, 0);
+        driver = g_driver_list;
+        if (g_driver_list != 0)
+            for (; driver != 0; driver = driver->next)
+                if (strcmp(driver->name, mode_text) == 0)
+                    break;
+        SendDlgItemMessageA(hwnd, 0x3f7, 0xf1, (WPARAM)(driver != 0), 0);
+        mode = g_modes;
+        if (g_modes != 0)
+        for (; mode != 0; mode = mode->next) {
+            if (strcmp(mode->name, mode_text) != 0)
+                continue;
+            tl = strstr(mode->description, "T&L");
+            if (tl != 0)
+                continue;
+            SendDlgItemMessageA(hwnd, 0x3e9, 0x14a, (WPARAM)tl,
+                (LPARAM)mode->mode);
+        }
+        found = SendDlgItemMessageA(hwnd, 0x3e9, 0x14c, (WPARAM)-1,
+            (LPARAM)"640 x 480 x 16");
+        found = found < 0 ? 0 : found;
+        SendDlgItemMessageA(hwnd, 0x3e9, 0x14e, (WPARAM)found, 0);
+        return 1;
+    }
+}
+#else
 
 /* WM_DRAWITEM falls through into the default return 0. The handlers are
    written inline because this compiler (/Ob1) would not inline them from
@@ -378,10 +626,34 @@ device_change:
         return 1;
     }
 }
+#endif
 
 /* Hand-written copy loops: strcpy would compile to rep movs here. */
 
 struct VideoMode *g_modes;
+#if defined(ARC_RELEASE_KOREAN)
+void VideoMode_Add(const char *name, const unsigned char *guid_driver,
+    const char *description, const unsigned char *guid_device,
+    const char *mode)
+{
+    struct VideoMode *node;
+
+    node = (struct VideoMode *)operator new(0x30);
+    node->name = (char *)operator new(strlen(name) + 1);
+    strcpy(node->name, name);
+    node->description = (char *)operator new(strlen(description) + 1);
+    strcpy(node->description, description);
+    node->mode = (char *)operator new(strlen(mode) + 1);
+    strcpy(node->mode, mode);
+    memcpy(node->guidDevice, guid_device, 16);
+    if (guid_driver != 0)
+        memcpy(node->guidDriver, guid_driver, 16);
+    else
+        memset(node->guidDriver, 0, 16);
+    node->next = g_modes;
+    g_modes = node;
+}
+#else
 
 void VideoMode_Add(const char *name, const unsigned char *guid_driver,
     const char *description, const unsigned char *guid_device,
@@ -439,6 +711,7 @@ void VideoMode_Add(const char *name, const unsigned char *guid_driver,
     node->next = g_modes;
     g_modes = node;
 }
+#endif
 
 /* Not exact with compiler build 8168, which stores the zeroed next
    pointer on the loop exit and duplicates the empty-list epilogue. The
@@ -603,6 +876,72 @@ static unsigned char *g_want_guid;
 
 /* Defined after Device_EnumDevices, to keep the original function order. */
 int DXDEV_WINAPI Display_EnumModes(void *surface, void *context);
+#if defined(ARC_RELEASE_KOREAN)
+int DXENUM_STDCALL Device_EnumDevices(char *description, char *name,
+    void *desc, void *context)
+{
+    void *dd;
+    unsigned char surface[0x7c];
+    unsigned char caps[0x17c];
+    unsigned long raster;
+    unsigned long alpha;
+    unsigned long caps2;
+    struct NameNode *node;
+
+    (void)description;
+    if ((*(unsigned long *)desc & 0x80000UL) == 0)
+        goto done;
+    if (DirectDrawCreateEx(context, &dd, &IID_IDirectDraw7, 0) != 0)
+        goto done;
+
+    g_enum_name = name;
+    g_want_guid = (unsigned char *)desc + 0xc4;
+
+    *(unsigned long *)caps = 0x17c;
+    *(unsigned long *)surface = 0x7c;
+
+    ((DxGetDisplayModeFn)(*(void ***)dd)[12])(dd, surface);
+    ((DxGetCapsFn)(*(void ***)dd)[11])(dd, caps, 0);
+
+    raster = ((unsigned long *)desc)[0x11];
+    if ((raster & 0x100UL) != 0 || (raster & 0x80UL) != 0) {
+        node = (struct NameNode *)::operator new(strlen(g_enum_description) + 8);
+        node->next = g_fog_names;
+        strcpy((char *)node + 4, g_enum_description);
+        g_fog_names = node;
+    }
+
+    alpha = ((unsigned long *)desc)[0x15];
+    if ((alpha & 0x80UL) != 0) {
+        if ((alpha & 0xffffff7fUL) == 0)
+            goto no_driver;
+    }
+    if ((alpha & 1UL) == 0)
+        goto push_driver;
+    if ((alpha & 0xfffffffeUL) == 0)
+        goto no_driver;
+push_driver:
+    node = (struct NameNode *)::operator new(strlen(g_enum_description) + 8);
+    node->next = g_driver_list;
+    strcpy((char *)node + 4, g_enum_description);
+    g_driver_list = node;
+no_driver:
+    caps2 = *(unsigned long *)(caps + 8);
+    if ((caps2 & 0x80000UL) == 0)
+        goto enum_modes;
+    if (*(unsigned long *)(surface + 0x54) != 0x10)
+        goto enum_modes;
+    if ((((unsigned long *)desc)[0x1d] & 0x400UL) == 0)
+        goto enum_modes;
+    VideoMode_Add(g_enum_description, (const unsigned char *)g_enum_guid,
+        g_enum_name, g_want_guid, "Window Mode");
+enum_modes:
+    ((DxEnumModesFn)(*(void ***)dd)[8])(dd, 0, 0, 0, Display_EnumModes);
+    ((DxReleaseFn)(*(void ***)dd)[2])(dd);
+done:
+    return 1;
+}
+#else
 
 /* `surface` is a DDSURFACEDESC2 (0x7c bytes) and `caps` a DDCAPS
    (0x17c); only their dwSize fields are set before the calls. */
@@ -696,6 +1035,7 @@ enum_modes:
 done:
     return 1;
 }
+#endif
 
 /* In the DDSURFACEDESC2, +0x54 is dwRGBBitCount, +0x0c dwWidth and +0x08
    dwHeight. */

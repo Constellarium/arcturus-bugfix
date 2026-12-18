@@ -10,7 +10,10 @@
 #   <path>\NMAKE.EXE limited VERSION=2     the 2nd version, when several are in prerequisites\
 #   <path>\NMAKE.EXE scan [FROM=...]       sort prerequisites, then copy what is still missing from discs/ISOs
 # Editions: jp-dvd jp-cd limited jewel rotp china beta trial1999 e3 (tools\kit\editions.txt).
-# e3 is the E3 2001 English demo (game only).
+# Each edition except the Korean Beta and the 1999 trial builds its game and its
+# launcher together, into the same output folder; the launcher is skipped (one line)
+# if its own files are missing.
+# <edition>-game and <edition>-launcher build one part.
 # BUILD.bat is the menu in front of this makefile; build.sh runs it under Wine.
 #
 # Each release target runs, in order:
@@ -44,13 +47,19 @@ do-all: helper
 	@$(ARK) prepare . all "$(FROM)"
 	-@if exist build\kit\ready-jp-dvd-launcher.txt cmd /c tools\kit\submake.cmd jp-dvd-launcher
 	-@if exist build\kit\ready-jp-dvd.txt cmd /c tools\kit\submake.cmd jp-dvd
+	-@if exist build\kit\ready-jp-cd-launcher.txt cmd /c tools\kit\submake.cmd jp-cd-launcher
 	-@if exist build\kit\ready-jp-cd.txt cmd /c tools\kit\submake.cmd jp-cd
+	-@if exist build\kit\ready-rotp-launcher.txt cmd /c tools\kit\submake.cmd rotp-launcher
 	-@if exist build\kit\ready-rotp.txt cmd /c tools\kit\submake.cmd rotp
+	-@if exist build\kit\ready-jewel-launcher.txt cmd /c tools\kit\submake.cmd jewel-launcher
 	-@if exist build\kit\ready-jewel.txt cmd /c tools\kit\submake.cmd jewel
+	-@if exist build\kit\ready-china-launcher.txt cmd /c tools\kit\submake.cmd china-launcher
 	-@if exist build\kit\ready-china.txt cmd /c tools\kit\submake.cmd china
+	-@if exist build\kit\ready-limited-launcher.txt cmd /c tools\kit\submake.cmd limited-launcher
 	-@if exist build\kit\ready-limited.txt cmd /c tools\kit\submake.cmd limited
 	-@if exist build\kit\ready-beta.txt cmd /c tools\kit\submake.cmd beta
 	-@if exist build\kit\ready-trial1999.txt cmd /c tools\kit\submake.cmd trial1999
+	-@if exist build\kit\ready-e3-launcher.txt cmd /c tools\kit\submake.cmd e3-launcher
 	-@if exist build\kit\ready-e3.txt cmd /c tools\kit\submake.cmd e3
 	@$(ARK) finish . all
 
@@ -74,28 +83,83 @@ jp-dvd-launcher: helper
 
 jp-cd: helper
 	@$(ARK) prepare . jp-cd "$(FROM)" "$(VERSION)"
-	-@cmd /c tools\kit\submake.cmd jp-cd
+	-@if exist build\kit\ready-jp-cd-launcher.txt cmd /c tools\kit\submake.cmd jp-cd-launcher
+	-@if exist build\kit\ready-jp-cd.txt cmd /c tools\kit\submake.cmd jp-cd
 	@$(ARK) finish . jp-cd "$(VERSION)"
+
+jp-cd-game: helper
+	@$(ARK) prepare . jp-cd-game "$(FROM)" "$(VERSION)"
+	-@if exist build\kit\ready-jp-cd.txt cmd /c tools\kit\submake.cmd jp-cd
+	@$(ARK) finish . jp-cd-game "$(VERSION)"
+
+jp-cd-launcher: helper
+	@$(ARK) prepare . jp-cd-launcher "$(FROM)"
+	-@cmd /c tools\kit\submake.cmd jp-cd-launcher
+	@$(ARK) finish . jp-cd-launcher
 
 rotp: helper
 	@$(ARK) prepare . rotp "$(FROM)" "$(VERSION)"
-	-@cmd /c tools\kit\submake.cmd rotp
+	-@if exist build\kit\ready-rotp-launcher.txt cmd /c tools\kit\submake.cmd rotp-launcher
+	-@if exist build\kit\ready-rotp.txt cmd /c tools\kit\submake.cmd rotp
 	@$(ARK) finish . rotp "$(VERSION)"
+
+rotp-game: helper
+	@$(ARK) prepare . rotp-game "$(FROM)" "$(VERSION)"
+	-@if exist build\kit\ready-rotp.txt cmd /c tools\kit\submake.cmd rotp
+	@$(ARK) finish . rotp-game "$(VERSION)"
+
+rotp-launcher: helper
+	@$(ARK) prepare . rotp-launcher "$(FROM)"
+	-@cmd /c tools\kit\submake.cmd rotp-launcher
+	@$(ARK) finish . rotp-launcher
 
 jewel: helper
 	@$(ARK) prepare . jewel "$(FROM)" "$(VERSION)"
-	-@cmd /c tools\kit\submake.cmd jewel
+	-@if exist build\kit\ready-jewel-launcher.txt cmd /c tools\kit\submake.cmd jewel-launcher
+	-@if exist build\kit\ready-jewel.txt cmd /c tools\kit\submake.cmd jewel
 	@$(ARK) finish . jewel "$(VERSION)"
+
+jewel-game: helper
+	@$(ARK) prepare . jewel-game "$(FROM)" "$(VERSION)"
+	-@if exist build\kit\ready-jewel.txt cmd /c tools\kit\submake.cmd jewel
+	@$(ARK) finish . jewel-game "$(VERSION)"
+
+jewel-launcher: helper
+	@$(ARK) prepare . jewel-launcher "$(FROM)"
+	-@cmd /c tools\kit\submake.cmd jewel-launcher
+	@$(ARK) finish . jewel-launcher
 
 china: helper
 	@$(ARK) prepare . china "$(FROM)" "$(VERSION)"
-	-@cmd /c tools\kit\submake.cmd china
+	-@if exist build\kit\ready-china-launcher.txt cmd /c tools\kit\submake.cmd china-launcher
+	-@if exist build\kit\ready-china.txt cmd /c tools\kit\submake.cmd china
 	@$(ARK) finish . china "$(VERSION)"
+
+china-game: helper
+	@$(ARK) prepare . china-game "$(FROM)" "$(VERSION)"
+	-@if exist build\kit\ready-china.txt cmd /c tools\kit\submake.cmd china
+	@$(ARK) finish . china-game "$(VERSION)"
+
+china-launcher: helper
+	@$(ARK) prepare . china-launcher "$(FROM)"
+	-@cmd /c tools\kit\submake.cmd china-launcher
+	@$(ARK) finish . china-launcher
 
 limited: helper
 	@$(ARK) prepare . limited "$(FROM)" "$(VERSION)"
-	-@cmd /c tools\kit\submake.cmd limited
+	-@if exist build\kit\ready-limited-launcher.txt cmd /c tools\kit\submake.cmd limited-launcher
+	-@if exist build\kit\ready-limited.txt cmd /c tools\kit\submake.cmd limited
 	@$(ARK) finish . limited "$(VERSION)"
+
+limited-game: helper
+	@$(ARK) prepare . limited-game "$(FROM)" "$(VERSION)"
+	-@if exist build\kit\ready-limited.txt cmd /c tools\kit\submake.cmd limited
+	@$(ARK) finish . limited-game "$(VERSION)"
+
+limited-launcher: helper
+	@$(ARK) prepare . limited-launcher "$(FROM)"
+	-@cmd /c tools\kit\submake.cmd limited-launcher
+	@$(ARK) finish . limited-launcher
 
 beta: helper
 	@$(ARK) prepare . beta "$(FROM)" "$(VERSION)"
@@ -107,8 +171,18 @@ trial1999: helper
 	-@cmd /c tools\kit\submake.cmd trial1999
 	@$(ARK) finish . trial1999 "$(VERSION)"
 
-# E3 2001 English demo (game only)
 e3: helper
 	@$(ARK) prepare . e3 "$(FROM)" "$(VERSION)"
-	-@cmd /c tools\kit\submake.cmd e3
+	-@if exist build\kit\ready-e3-launcher.txt cmd /c tools\kit\submake.cmd e3-launcher
+	-@if exist build\kit\ready-e3.txt cmd /c tools\kit\submake.cmd e3
 	@$(ARK) finish . e3 "$(VERSION)"
+
+e3-game: helper
+	@$(ARK) prepare . e3-game "$(FROM)" "$(VERSION)"
+	-@if exist build\kit\ready-e3.txt cmd /c tools\kit\submake.cmd e3
+	@$(ARK) finish . e3-game "$(VERSION)"
+
+e3-launcher: helper
+	@$(ARK) prepare . e3-launcher "$(FROM)"
+	-@cmd /c tools\kit\submake.cmd e3-launcher
+	@$(ARK) finish . e3-launcher

@@ -17,6 +17,79 @@
  */
 
 void close_stream(void *stream);
+#if defined(ARC_RELEASE_KOREAN)
+void *Bmp_Load(const char *path, int *out_width, int *out_height)
+{
+    MemStream *stream;
+    unsigned char hdr[14];
+    int remaining;
+    int file_off;
+    unsigned char *dib;
+    unsigned char *src;
+    int width;
+    int height;
+    BITMAPINFOHEADER *bi;
+    int stride;
+    unsigned char *pixels;
+    int y;
+    int x;
+
+    stream = (MemStream *)Stream_Open(path, 0x8000);
+    if (stream == 0)
+        return 0;
+    stream->Read(hdr, 14);
+    if (memcmp("header", "bm", 2) == 0) {
+        close_stream(stream);
+        return 0;
+    }
+
+    remaining = stream->length;
+    remaining = remaining - stream->Tell();
+    file_off = *(int *)(hdr + 10) - 14;
+    dib = (unsigned char *)operator new((unsigned int)remaining);
+    stream->Read(dib, remaining);
+#if defined(ARC_RELEASE_ROTP)
+    src = dib + file_off;
+    width = *(int *)(dib + 4);
+    stride = (*(unsigned short *)(dib + 14) / 8 * width + 3) & ~3;
+    *out_width = width;
+    height = *(int *)(dib + 8);
+    *out_height = height;
+    pixels = (unsigned char *)operator new((unsigned int)(*out_width * height * 3));
+#else
+    bi = (BITMAPINFOHEADER *)dib;
+    src = dib + file_off;
+    width = bi->biWidth;
+    stride = (bi->biBitCount / 8 * width + 3) & ~3;
+    *out_width = width;
+    *out_height = bi->biHeight;
+    pixels = (unsigned char *)operator new((unsigned int)(*out_width * *out_height * 3));
+#endif
+
+    y = 0;
+    if (*out_height > 0) {
+        do {
+            x = 0;
+            if (*out_width > 0) {
+                do {
+                    if (*(unsigned short *)(dib + 14) <= 8)
+                        memcpy(pixels + (*out_width * y + x) * 3,
+                            dib + src[(*out_height - y - 1) * stride + x] * 4 + 0x28, 3);
+                    else
+                        memcpy(pixels + (*out_width * y + x) * 3,
+                            src + (*out_height - y - 1) * stride + x * 3, 3);
+                    x++;
+                } while (x < *out_width);
+            }
+            y++;
+        } while (y < *out_height);
+    }
+
+    operator delete(dib);
+    close_stream(stream);
+    return pixels;
+}
+#else
 
 /* The pixel copy is one memcpy(dst, sample, 3) per branch, with the
    destination and source expressions written inline. The 3-byte memcpy
@@ -90,3 +163,4 @@ void *Bmp_Load(const char *path, int *out_width, int *out_height)
     close_stream(keep);
     return pixels;
 }
+#endif

@@ -84,10 +84,7 @@ public:
    (ButtonObj's constructor call, then the UnselObj vtable store). */
 class UnselObj : public ButtonObj {
 public:
-    UnselObj(long a_left, long a_top, long a_right, long a_bottom)
-        : ButtonObj(a_left, a_top, a_right, a_bottom, "", 0)
-    {
-    }
+    UnselObj(long a_left, long a_top, long a_right, long a_bottom);
 };
 
 /* width and height are not cleared; a failed load leaves them. */

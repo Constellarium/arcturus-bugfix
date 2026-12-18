@@ -4,6 +4,7 @@
 #include <string.h>
 #include <windows.h>
 #pragma warning(disable: 4234)
+#if !defined(ARC_RELEASE_ROTP)
 /*
  * Second half of the launcher UI code: ButtonObj::Blit, CacheBitmaps and
  * the wallpaper. Compiled in one translation unit with bmp.c. ui.c ends
@@ -21,6 +22,9 @@
    (stream.c, from the game's File.h). */
 template<class T> inline T __fastcall Min(T a, T b) { return a > b ? b : a; }
 template<class T> inline T __fastcall Max(T a, T b) { return a < b ? b : a; }
+#endif
+
+#if !defined(ARC_RELEASE_KOREAN)
 
 int ButtonObj::Blit(unsigned char *dest, int dest_stride, int extra, float dt)
 {
@@ -95,6 +99,7 @@ done:
 yes:
     return 1;
 }
+#endif
 
 /* The button is not read. The width out-pointer is the normal-path
    argument slot, so a failed load leaves the previous bits there. The

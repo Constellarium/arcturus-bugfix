@@ -35,6 +35,7 @@ static char SYSPATH[600];
 static char TOKEN[64];
 
 #define LAN_DVD_SHA1 "5aa84e6d6dda451837b1554a44b5de84ceee8f49"
+#define LAN_CD_SHA1 "d860278381b342e2ed9ae413dc1a78ae38f93b24"
 /* The compiler's temporary files go to %TEMP%, and the length of that path
    changes what the older compilers (Beta, 1999 trial) produce. This is as
    long as the reference build's C:\users\box\AppData\Local\Temp. The
@@ -451,13 +452,19 @@ typedef struct {
 static const release_t RELEASES[] = {
     {"jp-dvd-launcher", "Japan DVD launcher", "exe\\jp-dvd\\1.13", "Arcturus.exe", 1},
     {"jp-dvd", "Japan DVD game", "exe\\jp-dvd\\1.13", "ArcExe.exe", 1},
+    {"jp-cd-launcher", "Japan CD launcher", "exe\\jp-cd\\1.13", "Arcturus.exe", 1},
     {"jp-cd", "Japan CD game", "exe\\jp-cd\\1.13", "ArcExe.exe", 1},
+    {"rotp-launcher", "Romance of the Package launcher", "exe\\rotp\\1.13", "Arcturus.exe", 1},
     {"rotp", "Romance of the Package game", "exe\\rotp\\1.13", "ArcExe.exe", 1},
+    {"jewel-launcher", "Korean Jewel Case launcher", "exe\\jewel\\1.13", "arcturus.exe", 1},
     {"jewel", "Korean Aug 2001 game (Jewel Case / Limited Edition folders)", "exe\\jewel\\1.13", "ArcExe.exe", 1},
+    {"china-launcher", "China launcher", "exe\\china\\1.13", "Arcturus.exe", 1},
     {"china", "China game", "exe\\china\\1.13", "ArcExe.exe", 1},
+    {"limited-launcher", "Korean Limited Edition launcher", "exe\\limited\\1.13", "arcturus.exe", 1},
     {"limited", "Korean Jan 2001 game (Limited Edition 6CD)", "exe\\limited\\1.13", "ArcExe.exe", 1},
     {"beta", "Korean Beta game (Feb 2000)", "exe\\beta", "ArcturusDx.exe", 1},
     {"trial1999", "Korean trial game (Dec 1999)", "exe\\trial1999", "ArcturusDx.exe", 1},
+    {"e3-launcher", "E3 2001 English demo launcher", "exe\\e3", "Launcher.exe", 1},
     {"e3", "E3 2001 English demo game", "exe\\e3", "ArcExe.exe", 1},
     {0, 0, 0, 0, 0}};
 
@@ -944,6 +951,32 @@ static int cmd_finish(const char *sel)
             out_file("jp-dvd", l, "lan_dvd.exe", "jp-dvd lan_dvd", LAN_DVD_SHA1, "");
             free(a);
             free(l);
+        } else if (strcmp(r->id, "jp-cd-launcher") == 0) {
+            char *a = strf("%s\\jp-cd\\Arcturus\\Arcturus.exe", BUILT), *l = strf("%s\\jp-cd\\Arcturus\\lan_cd.exe", BUILT);
+            out_file("jp-cd", a, "Arcturus.exe", "jp-cd-launcher", exe_sha1("exe\\jp-cd\\1.13", "Arcturus.exe"), "");
+            out_file("jp-cd", l, "lan_cd.exe", "jp-cd lan_cd", LAN_CD_SHA1, "");
+            free(a);
+            free(l);
+        } else if (strcmp(r->id, "e3-launcher") == 0) {
+            char *a = strf("%s\\e3\\Arcturus\\Launcher.exe", BUILT);
+            out_file("e3", a, "Launcher.exe", "e3-launcher", exe_sha1("exe\\e3", "Launcher.exe"), "");
+            free(a);
+        } else if (strcmp(r->id, "limited-launcher") == 0) {
+            char *a = strf("%s\\limited\\Arcturus\\arcturus.exe", BUILT);
+            out_file("limited", a, "arcturus.exe", "limited-launcher", exe_sha1("exe\\limited\\1.13", "arcturus.exe"), "");
+            free(a);
+        } else if (strcmp(r->id, "jewel-launcher") == 0) {
+            char *a = strf("%s\\jewel\\Arcturus\\arcturus.exe", BUILT);
+            out_file("jewel", a, "arcturus.exe", "jewel-launcher", exe_sha1("exe\\jewel\\1.13", "arcturus.exe"), "");
+            free(a);
+        } else if (strcmp(r->id, "china-launcher") == 0) {
+            char *a = strf("%s\\china\\Arcturus\\Arcturus.exe", BUILT);
+            out_file("china", a, "Arcturus.exe", "china-launcher", exe_sha1("exe\\china\\1.13", "Arcturus.exe"), "");
+            free(a);
+        } else if (strcmp(r->id, "rotp-launcher") == 0) {
+            char *a = strf("%s\\rotp\\Arcturus\\Arcturus.exe", BUILT);
+            out_file("rotp", a, "Arcturus.exe", "rotp-launcher", exe_sha1("exe\\rotp\\1.13", "Arcturus.exe"), "");
+            free(a);
         } else {
             /* with exes of several versions present, each version gets its own output folder */
             int rows[48], nv;

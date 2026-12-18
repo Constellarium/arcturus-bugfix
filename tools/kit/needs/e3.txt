@@ -10,3 +10,6 @@ e3 (E3 2001 English demo, Apr 2001) needs:
   5. DirectX 8.1 SDK (dx81sdk_full.exe, a ZIP self-extractor): the whole
        include and lib folders of its DXSDK folder
   6. DirectX 7.0 or 7.0a SDK: the whole DXF folder
+
+The E3 2001 English demo launcher (e3-launcher) also needs its Launcher.exe
+(SHA-1 b90bb30f7312247d87d90491c68041071b5bda5c).

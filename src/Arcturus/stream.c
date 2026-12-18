@@ -51,7 +51,9 @@ extern int stricmp(const char *left, const char *right);
    The names are chosen so the linker's name-hash order puts them there
    (instance/current; g_instance/g_current land elsewhere). */
 void *instance;
+#if !defined(ARC_RELEASE_KOREAN)
 void *current;
+#endif
 
 /* The first byte is tested. Nothing writes it. 0x80 bytes: g_pack_list
    follows in the same object, and the CRT .bss starts right after it. */
@@ -291,6 +293,12 @@ int RawFile::Tell()
 {
     return (int)tell(handle);
 }
+#if defined(ARC_RELEASE_E3)
+inline RawFile::RawFile(int h)
+{
+    handle = h;
+}
+#else
 
 /* Inlined into Launcher_MountPack. Defined here, after Tell, because
    this compiler emits the scalar deleting destructor where the inline
@@ -299,6 +307,7 @@ int RawFile::Tell()
 inline RawFile::RawFile(int h) : handle(h)
 {
 }
+#endif
 
 RawFile::~RawFile()
 {
@@ -365,6 +374,27 @@ void Pack_Catalog(void *stream)
     pack->inner = s;
     g_pack_list = pack;
 }
+#if defined(ARC_RELEASE_KOREAN)
+void Pack_Free(struct PackFile *pack);
+
+void Pack_UnmountAll(void)
+{
+    Pack_Free(g_pack_list);
+    g_pack_list = 0;
+}
+
+void Pack_Free(struct PackFile *pack)
+{
+    if (pack == 0)
+        return;
+    if (pack->next != 0)
+        Pack_Free(pack->next);
+    ::operator delete(pack->entries[0]);
+    ::operator delete(pack->entries);
+    close_stream(pack->inner);
+    ::operator delete(pack);
+}
+#endif
 
 /* Negative size_hint copies the file into a memory stream.
    Otherwise the path is copied through the terminating NUL, '/' becomes
@@ -389,6 +419,9 @@ void *Stream_Open(const char *path, int size_hint)
         fprintf(log, "%s\n", path);
         fclose(log);
     }
+#if defined(ARC_RELEASE_KOREAN)
+    strcpy(local, path);
+#else
     {
         const char *src;
         char *dst;
@@ -403,6 +436,7 @@ void *Stream_Open(const char *path, int size_hint)
             dst++;
         } while (c != 0);
     }
+#endif
     if (local[0] != 0) {
         char *slash;
 
@@ -558,35 +592,23 @@ void close_stream(void *stream)
 PackStream::PackStream(struct PackFile *pack, struct PackEntry *entry,
     unsigned int cap)
 {
-    int got;
 
     this->pack = pack;
     this->entry = entry;
-    length = entry->length;
+    length = this->entry->length;
     cursor = 0;
-    buf_pos = entry->offset;
-    range_start = entry->offset;
-    file_pos = entry->offset;
-    span = entry->span;
+    buf_pos = this->entry->offset;
+    range_start = this->entry->offset;
+    file_pos = this->entry->offset;
+    span = this->entry->span;
+#if defined(ARC_RELEASE_CHINA) || defined(ARC_RELEASE_ROTP)
+    this->cap = this->entry->span < (int)cap ? this->entry->span : (int)cap;
+    buf = new unsigned char[this->cap];
+#else
     this->cap = (int)cap;
-    buf = (unsigned char *)::operator new(cap);
-    if (file_pos < range_start + span) {
-        if (this->pack->cached_pos != file_pos)
-            ((StreamBase *)this->pack->inner)->Seek(file_pos, 0);
-        int pos = file_pos;
-        int left = span - pos + range_start;
-        int capv = this->cap;
-        int room = left;
-        if (capv <= left)
-            room = capv;
-        cursor = capv - room;
-        buf_pos = pos;
-        got = ((StreamBase *)this->pack->inner)->Read(buf + cursor, room);
-        file_pos = file_pos + got;
-        this->pack->cached_pos = file_pos;
-    } else {
-        cursor = this->cap;
-    }
+    buf = new unsigned char[this->cap];
+#endif
+    Refill();
 }
 
 /* operator delete of the buffer, then the base vtable.
@@ -760,8 +782,12 @@ BufFile::BufFile(int handle, int cap)
     length = (int)lseek(this->handle, 0, 2);
     cursor = 0;
     file_pos = 0;
+#if defined(ARC_RELEASE_CHINA) || defined(ARC_RELEASE_ROTP)
+    this->cap = length > cap ? cap : length;
+#else
     this->cap = cap;
-    buf = (unsigned char *)::operator new((unsigned int)cap);
+#endif
+    buf = new unsigned char[this->cap];
     lseek(this->handle, 0, 0);
     Refill();
 }
@@ -783,6 +809,23 @@ int BufFile::ReadByte()
     }
     return buf[cursor++];
 }
+#if defined(ARC_RELEASE_KOREAN)
+int BufFile::Read(void *dst, int count)
+{
+    count = Min(length - file_pos + (cap - cursor), count);
+    int amount;
+    int done = 0;
+    while (done < count) {
+        if (cursor >= cap)
+            Refill();
+        amount = Min(count - done, cap - cursor);
+        memcpy((unsigned char *)dst + done, buf + cursor, amount);
+        done += amount;
+        cursor += amount;
+    }
+    return done;
+}
+#else
 
 /* cFileRaw::Read: the count is clamped
    to what is left in the buffer and the file; Refill is in line. */
@@ -801,6 +844,7 @@ int BufFile::Read(void *dst, int count)
     }
     return done;
 }
+#endif
 
 #pragma warning(push)
 #pragma warning(disable: 4715)

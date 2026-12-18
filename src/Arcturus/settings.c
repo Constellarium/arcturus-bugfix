@@ -89,6 +89,13 @@ void Settings::Load(char *reg_path)
     HKEY root;
     char subkey[128];
     unsigned int off;
+#if defined(ARC_RELEASE_KOREAN)
+    for (off = 0; off < 5; off++) {
+        if (memcmp(reg_path, g_settings_roots[off].name,
+                strlen(g_settings_roots[off].name)) == 0)
+            root = g_settings_roots[off].key;
+    }
+#else
 
     off = 0;
     do {
@@ -99,6 +106,7 @@ void Settings::Load(char *reg_path)
             root = *(HKEY *)((char *)g_settings_roots + off);
         off += 8;
     } while (off < 0x28);
+#endif
 
     sprintf(subkey, "%s\\Video Setup", strchr(reg_path, '\\') + 1);
     if (RegOpenKeyExA(root, subkey, 0, 0x20019, &key) == 0) {
@@ -146,6 +154,13 @@ void Settings::Save(char *reg_path)
     HKEY root;
     char subkey[128];
     unsigned int off;
+#if defined(ARC_RELEASE_KOREAN)
+    for (off = 0; off < 5; off++) {
+        if (memcmp(reg_path, g_settings_roots[off].name,
+                strlen(g_settings_roots[off].name)) == 0)
+            root = g_settings_roots[off].key;
+    }
+#else
 
     off = 0;
     do {
@@ -156,6 +171,7 @@ void Settings::Save(char *reg_path)
             root = *(HKEY *)((char *)g_settings_roots + off);
         off += 8;
     } while (off < 0x28);
+#endif
 
     sprintf(subkey, "%s\\Video Setup", strchr(reg_path, '\\') + 1);
     if (RegOpenKeyExA(root, subkey, 0, 0x20006, &key) != 0)

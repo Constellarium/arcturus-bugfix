@@ -86,6 +86,49 @@ int Check_Install(void)
     }
     return 0;
 }
+#if defined(ARC_RELEASE_KOREAN)
+int Disc_Find(int disc_number)
+{
+    char drives[0x100];
+    char arc_name[0x50];
+    char volume[0x50];
+    char *roots[30];
+    int length;
+    int nroots;
+    int index;
+    DWORD component;
+    DWORD flags;
+    char drive;
+
+    wsprintfA(arc_name, "ARC_DISC%d", disc_number);
+    length = GetLogicalDriveStringsA(0xFF, drives);
+    nroots = 0;
+    roots[nroots++] = drives;
+    for (index = 1; index < length - 1; index++) {
+        if (drives[index] == '\0') {
+            roots[nroots] = drives + index + 1;
+            nroots++;
+        }
+    }
+    for (index = 0; index < nroots; index++) {
+        if (GetDriveTypeA(roots[index]) == 5) {
+            GetVolumeInformationA(roots[index], volume, 0x50, NULL,
+                &component, &flags, NULL, 0);
+            if (stricmp(volume, "ARC_DVD") == 0) {
+                drive = roots[index][0];
+                goto found;
+            }
+            if (stricmp(arc_name, volume) == 0) {
+                drive = roots[index][0];
+                goto found;
+            }
+        }
+    }
+    return -1;
+found:
+    return drive;
+}
+#else
 
 /* Walks GetLogicalDriveStringsA. Drive type 5 is DRIVE_CDROM. A match is
    a volume label "ARC_DVD" (case-insensitive) or a readable
@@ -109,11 +152,15 @@ int Disc_Find(int disc_number)
     char drive;
 
     (void)disc_number;
+#if defined(ARC_RELEASE_JPCD)
+    wsprintfA(arc_name, "ARC_GAME");
+#else
 
     /* The original wsprintfA's the literal into arc_name and compares that.
        A failed drive-list call still probes roots[0]. The 64 pointer slots
        are not tested, so a longer list spills into the inf buffer. */
     wsprintfA(arc_name, "ARC_DVD");
+#endif
     length = GetLogicalDriveStringsA(0x200, drives);
     roots[0] = drives;
     nroots = 1;
@@ -155,3 +202,4 @@ int Disc_Find(int disc_number)
 found:
     return drive;
 }
+#endif

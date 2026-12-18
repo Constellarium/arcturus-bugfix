@@ -15,3 +15,8 @@ rotp (Romance of the Package, Sonnori 2004) needs:
        ZIP with Lib\dxguid.lib.
   7. Visual Studio 6.0 Service Pack 6 (Vs6sp6.exe): LIBC.LIB (build 9782).
        ONLY INSIDE A CAB (VS6sp61.cab).
+
+The Romance of the Package launcher (rotp-launcher) also needs its Arcturus.exe
+(SHA-1 59fa05b1309e8be555ce373b776d350634ce37ff), the SP6 compiler (VC98\BIN),
+the SP4 disc's VC98\INCLUDE folder, DirectX 8.1 SDK lib\ddraw.lib and the
+DirectX 7.0 or 7.0a SDK.

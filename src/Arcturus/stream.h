@@ -119,5 +119,8 @@ void Pack_Catalog(void *stream);
    inlining its vtable store. */
 #endif
 void Launcher_MountPack(const char *path);
+#if defined(ARC_RELEASE_KOREAN)
+void Pack_UnmountAll(void);
 
+#endif
 #endif

@@ -36,7 +36,9 @@ HWND g_hwnd;             /* DAT_00414398 */
 HINSTANCE g_instance;    /* DAT_0041439c */
 int g_active;            /* DAT_004143a0 */
 int g_launcher_is_animating;         /* DAT_004143a4 */
+#if !defined(ARC_RELEASE_KOREAN)
 char g_install_dir[0x104];        /* DAT_00414268 */
+#endif
 
 /* Three loads, not the string immediate. */
 char *g_launcher_class = "Arcturus Launcher";
@@ -45,6 +47,7 @@ long WINMAIN_STDCALL Launcher_WndProc(HWND hwnd, unsigned int msg,
     unsigned int wp, long lp);
 
 void Launcher_MountPack(const char *path);  /* FUN_00404300, C++ linkage */
+#if !defined(ARC_RELEASE_KOREAN)
 
 /* Frame is sub esp, 104h. Both cdecl calls stay pushed
    until add esp, 110h. */
@@ -66,6 +69,98 @@ char command_line_is_autorun(void)
         return 1;
     return 0;
 }
+#endif
+
+#if defined(ARC_RELEASE_KOREAN)
+EXTERN_C int WINMAIN_STDCALL WinMain(HINSTANCE instance, HINSTANCE previous,
+    char *command_line, int show)
+{
+    WNDCLASSA window_class;
+    RECT rect;
+    MSG message;
+    char module_path[0x104];
+    int height;
+    int width;
+    HWND hwnd;
+    void *pixels;
+    register char *cmd;
+
+    (void)previous;
+    (void)command_line;
+    (void)show;
+
+    if (FindWindowA(g_launcher_class, 0) != 0)
+        goto fail;
+    if (FindWindowA("GfxApp", "Arcturus") != 0)
+        goto fail;
+
+    window_class.style = 0;
+    window_class.lpfnWndProc = Launcher_WndProc;
+    window_class.cbClsExtra = 0;
+    window_class.cbWndExtra = 0;
+    window_class.hInstance = instance;
+    window_class.hIcon = LoadIconA(instance, (LPCSTR)0x65);
+    window_class.hCursor = LoadCursorA(instance, (LPCSTR)0x66);
+    window_class.hbrBackground = (HBRUSH)GetStockObject(4);
+    window_class.lpszMenuName = 0;
+    window_class.lpszClassName = g_launcher_class;
+
+    cmd = GetCommandLineA();
+    if (cmd[0] == '"') {
+        memcpy(module_path, cmd + 1,
+            (size_t)(strchr(cmd + 1, '"') - cmd - 1));
+        module_path[strchr(cmd + 1, '"') - cmd - 1] = '\0';
+    } else {
+        sscanf(cmd, "%s", module_path);
+    }
+#if defined(ARC_RELEASE_E3)
+    Launcher_MountPack(module_path);
+#elif defined(ARC_RELEASE_CHINA)
+    Pack_Catalog(Stream_Open("launcher.pak", -1));
+#else
+    Pack_Catalog(Stream_Open(module_path, -1));
+#endif
+    if (RegisterClassA(&window_class) != 0) {
+        pixels = Bmp_Load("images/selected.bmp", &width, &height);
+        if (pixels == 0)
+            return 0;
+        rect.top = 0;
+        rect.left = 0;
+        rect.right = width;
+        rect.bottom = height;
+        ::operator delete(pixels);
+        AdjustWindowRectEx(&rect, 0x80880000, 0, 0);
+        width = rect.right - rect.left;
+        height = rect.bottom - rect.top;
+        hwnd = CreateWindowExA(0, g_launcher_class, "Arcturus", 0x90880000,
+            (GetSystemMetrics(0x10) - width) / 2,
+            (GetSystemMetrics(0x11) - height) / 2,
+            width, height, 0, 0, instance, 0);
+        SetForegroundWindow(hwnd);
+        g_instance = instance;
+        g_hwnd = hwnd;
+
+        for (;;) {
+            while (PeekMessageA(&message, 0, 0, 0, 0) == 0) {
+                if (g_active == 0 || g_launcher_is_animating == 0)
+                    break;
+                InvalidateRect(hwnd, 0, 0);
+                UpdateWindow(hwnd);
+            }
+            if (GetMessageA(&message, 0, 0, 0) == 0) {
+#if !defined(ARC_RELEASE_E3)
+                Pack_UnmountAll();
+#endif
+                return (int)message.wParam;
+            }
+            TranslateMessage(&message);
+            DispatchMessageA(&message);
+        }
+    }
+fail:
+    return -1;
+}
+#else
 
 EXTERN_C int WINMAIN_STDCALL WinMain(HINSTANCE instance, HINSTANCE previous,
     char *command_line, int show)
@@ -172,6 +267,7 @@ EXTERN_C int WINMAIN_STDCALL WinMain(HINSTANCE instance, HINSTANCE previous,
     }
     goto fail;
 }
+#endif
 
 /*
  * Launcher window procedure. stdcall, ret 0x10.
@@ -225,6 +321,214 @@ struct UiBitmapInfo {
 };
 
 static struct UiBitmapInfo g_dib_header;
+#if defined(ARC_RELEASE_KOREAN)
+long __stdcall Launcher_WndProc(HWND hwnd, unsigned int msg,
+    unsigned int wp, long lp)
+{
+    int count;
+    void *stream;
+    int left;
+    int top;
+    int right;
+    int bottom;
+    char args[0xc0];
+    PAINTSTRUCT paint;
+    char line[0x800];
+
+    (void)g_line_bytes;
+
+    switch (msg) {
+    case 0x0f: {
+        unsigned long now;
+        int delta;
+        float dt;
+        unsigned int offset;
+
+        BeginPaint(hwnd, &paint);
+        now = timeGetTime();
+        delta = (int)(now - g_paint_tick);
+        g_paint_tick = now;
+        dt = (float)delta * 0.001f;
+        g_launcher_is_animating = 0;
+        for (offset = 0; g_controls[offset] != 0 && offset < 32; offset++) {
+            if (((UiObj *)g_controls[offset])->Blit(g_pixels, g_line_bytes,
+                    g_client_h, dt) != 0)
+                g_launcher_is_animating = 1;
+        }
+        {
+            int height;
+            height = (int)(-g_dib_header.biHeight);
+            SetDIBitsToDevice(paint.hdc, 0, 0, (DWORD)g_dib_header.biWidth,
+                (DWORD)height, 0, height, (UINT)height, (UINT)height,
+                g_pixels, (BITMAPINFO *)&g_dib_header, 0);
+        }
+        EndPaint(hwnd, &paint);
+        break;
+    }
+    case 1:
+        count = 0;
+        stream = Stream_Open("launcher.ini", 0x8000);
+        while (Ini_ReadLine((Stream *)stream, line, 0x800) != 0) {
+            if (Ini_SplitArgs(line, "check", args) > 0) {
+                int inverted;
+                const char *text;
+
+                inverted = args[0] == '!';
+                text = args + inverted;
+                if (strcmp(text, "dxver7") == 0) {
+                    if ((DxCheck() < 0x700UL) == inverted)
+                        continue;
+                }
+                if (strcmp(text, "html") == 0) {
+                    if ((Html_HandlerExists() != 0) == inverted)
+                        continue;
+                }
+                if (strcmp(text, "install") == 0) {
+                    if ((Check_Install() != 0) == inverted)
+                        continue;
+                }
+            }
+            if (Ini_SplitArgs(line, "class", args) > 0) {
+                if (strcmp(args, "wallpaper") == 0) {
+                    WallpaperObj *obj;
+
+                    obj = new WallpaperObj(args + 0x40);
+                    g_controls[count] = obj;
+                    count = count + 1;
+                }
+                if (strcmp(args, "select") == 0) {
+                    ButtonObj *obj;
+
+                    sscanf(args + 0x40, "%d %d %d %d", &left, &top, &right,
+                        &bottom);
+                    obj = new ButtonObj(left, top, right, bottom, args + 0x80, 1);
+                    g_controls[count] = obj;
+                    count = count + 1;
+                }
+                if (strcmp(args, "unselect") == 0) {
+                    UnselObj *obj;
+                    int u_left;
+                    int u_top;
+                    int u_right;
+                    int u_bottom;
+
+                    sscanf(args + 0x40, "%d %d %d %d", &u_left, &u_top,
+                        &u_right, &u_bottom);
+                    obj = new UnselObj(u_left, u_top, u_right, u_bottom);
+                    g_controls[count] = obj;
+                    count = count + 1;
+                }
+            }
+        }
+        g_controls[count] = 0;
+        close_stream(stream);
+        break;
+    case 2: {
+        unsigned int offset;
+
+        PostQuitMessage(0);
+        for (offset = 0; g_controls[offset] != 0 && offset < 32; offset++)
+            delete (UiObj *)g_controls[offset];
+        if (g_pixels != 0) {
+            ::operator delete(g_pixels);
+            g_pixels = 0;
+        }
+        break;
+    }
+    case 5: {
+        unsigned long bits;
+        int width;
+        int height;
+        unsigned char *pixels;
+
+        bits = (unsigned long)lp;
+        width = (int)(bits & 0xffff);
+        g_dib_header.biSize = 0x28;
+        height = (int)(bits >> 16);
+        g_dib_header.biWidth = width;
+        height = -height;
+        g_dib_header.biHeight = height;
+        width = (width * 3 + 3) & ~3;
+        height = -height;
+        g_dib_header.biPlanes = 1;
+        g_dib_header.biCompression = 0;
+        g_dib_header.biSizeImage = 0;
+        g_dib_header.biClrUsed = 0;
+        g_dib_header.biBitCount = 0x18;
+        g_line_bytes = width;
+        g_client_h = height;
+        {
+            unsigned int rows;
+            unsigned int stride;
+
+            if (g_pixels != 0) {
+                ::operator delete(g_pixels);
+                stride = (unsigned int)g_line_bytes;
+                rows = (unsigned int)g_client_h;
+            } else {
+                stride = (unsigned int)width;
+                rows = (unsigned int)height;
+            }
+            pixels = (unsigned char *)::operator new(rows * stride);
+        }
+        g_pixels = pixels;
+        memset(pixels, 0,
+            (unsigned int)g_line_bytes * (unsigned int)g_client_h);
+        break;
+    }
+    case 0x1c:
+        g_active = wp != 0;
+        break;
+    case 0x200: {
+        unsigned long bits;
+        int x;
+        int y;
+        unsigned int index;
+        int hit;
+        int cursor;
+
+        bits = (unsigned long)lp;
+        index = 0;
+        x = (int)(bits & 0xffff);
+        hit = -1;
+        y = (int)(bits >> 16);
+        for (index = 0; g_controls[index] != 0 && index < 32; index++) {
+            if (((UiObj *)g_controls[index])->Hit(x, y) != 0)
+                hit = (int)index;
+        }
+        if (hit == g_ui_selected)
+            break;
+        if (g_ui_selected >= 0 && hit < 0)
+            cursor = 0x66;
+        else
+            cursor = 0x68;
+        SetCursor(LoadCursorA((HINSTANCE)GetWindowLongA(hwnd, -6),
+            (LPCSTR)cursor));
+        if (g_ui_selected >= 0 && hit < 0)
+            ReleaseCapture();
+        if (hit >= 0 && g_ui_selected < 0)
+            SetCapture(hwnd);
+        g_ui_selected = hit;
+        g_paint_tick = timeGetTime();
+        InvalidateRect(hwnd, 0, 0);
+        UpdateWindow(hwnd);
+        break;
+    }
+    case 0x201:
+        if (g_ui_selected >= 0) {
+            UiObj *obj;
+
+            obj = (UiObj *)g_controls[g_ui_selected];
+            if (obj->Click() != 0) {
+                DestroyWindow(hwnd);
+                return 0;
+            }
+        }
+        break;
+    }
+    return DefWindowProcA(hwnd, msg, wp, lp);
+}
+#else
 
 long __stdcall Launcher_WndProc(HWND hwnd, unsigned int msg,
     unsigned int wp, long lp)
@@ -494,4 +798,17 @@ mouse_done:
         break;
     }
     return DefWindowProcA(hwnd, msg, wp, lp);
+}
+#endif
+
+#if defined(ARC_RELEASE_ROTP)
+extern "C" {
+#include "ini_line.c"
+}
+#endif
+
+inline UnselObj::UnselObj(long a_left, long a_top, long a_right,
+    long a_bottom)
+    : ButtonObj(a_left, a_top, a_right, a_bottom, "", 0)
+{
 }

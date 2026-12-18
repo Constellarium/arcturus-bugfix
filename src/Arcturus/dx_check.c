@@ -219,10 +219,18 @@ unsigned long DxCheck(void)
     s.dd7->lpVtbl->Release(s.dd7);
 
     d3d8_lib = LoadLibraryA("D3D8.DLL");
+#if defined(ARC_RELEASE_KOREAN)
+    if (d3d8_lib == NULL) {
+        FreeLibrary(ddraw_lib);
+        return 0x700;
+    }
+    FreeLibrary(ddraw_lib);
+#else
     FreeLibrary(ddraw_lib);
     if (d3d8_lib == NULL) {
         return 0x700;
     }
+#endif
     FreeLibrary(d3d8_lib);
     return 0x800;
 }

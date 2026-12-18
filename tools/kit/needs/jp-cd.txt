@@ -10,3 +10,6 @@ jp-cd (Japan CD game) needs:
        MSDIS110.DLL is also in COMMON\MSDEV98\BIN on the SP4 disc.
   4. DirectX 8.1 SDK (dx81sdk_full.exe, a ZIP self-extractor): the whole
        include and lib folders of its DXSDK folder
+
+The Japan CD launcher (jp-cd-launcher) also needs its Arcturus.exe
+(SHA-1 f4516dc4d4db2f02455be3c95d5e2c4f8784372a) and the DirectX 7.0 or 7.0a SDK.
