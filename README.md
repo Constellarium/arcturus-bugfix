@@ -29,8 +29,8 @@ The main build is the Japanese DVD release (`jp-dvd` + `jp-dvd-launcher`) and is
 <li><code>jewel</code> (2001-08-09 01:05:16 UTC)<br>Retail <code>af7e139f859762883876304e2454e4c51a8c3396</code> · Current <code>9f2ace92ab2d1ed8530a01e656f12923cca77c08</code></li>
 <li><code>china</code> (2002-12-31 02:01:49 UTC)<br>Retail <code>43857618e4c0c3f738fc27744b264d7e6217279d</code> · Current <code>84e710a2c4f1c70c47c3a9a959b949a3b3399b30</code></li>
 <li><code>limited</code> (2001-01-27 05:33:37 UTC)<br>Retail <code>90aee30bb85ca89c1f43bae8743aed9a26f67553</code> · Current <code>4de2fc5c6fba8e341386b086074d43af704ceb8e</code></li>
-<li><code>beta</code> (2000-02-05 20:44:26 UTC)<br>Retail <code>a6107ea954ddbe8251eac651dc89f7f805aaea9e</code> · Current <code>af7aa24299cfc71780c6f3fc433c1cb00d0fcf02</code></li>
-<li><code>trial1999</code> (1999-12-09 22:35:40 UTC)<br>Retail <code>34effab64b3107ad5b9907c0d11d604abc94ea91</code> · Current <code>5d218bbae3f686573ed444c38c80f6c3f99357eb</code></li>
+<li><code>beta</code> (2000-02-05 20:44:26 UTC)<br>Retail <code>a6107ea954ddbe8251eac651dc89f7f805aaea9e</code> · Current <code>9b7cdc5f106d01b1ac1192af2791b88ac69b0982</code></li>
+<li><code>trial1999</code> (1999-12-09 22:35:40 UTC)<br>Retail <code>34effab64b3107ad5b9907c0d11d604abc94ea91</code> · Current <code>a6f5cd3a7fe0822524f2e08dd21a9d64b3048e27</code></li>
 <li><code>e3</code> (2001-04-18 11:30:02 UTC)<br>Retail <code>2ea26998a512471af81ad61d7e8907b12bf1cc6e</code> · Current <code>7e14cbdbd45265aa3410d2c5379fdd10249beeca</code></li>
 </ul>
 
@@ -45,6 +45,7 @@ The main build is the Japanese DVD release (`jp-dvd` + `jp-dvd-launcher`) and is
 | `jewel-launcher` | Korean Jewel Case (`arcturus.exe`) | 98.70% (76/77) | 99.997% (469292/469305) |
 | `china-launcher` | China (`Arcturus.exe`) | 98.70% (76/77) | 99.98% (81907/81920) |
 | `limited-launcher` | Korean Limited Edition (`arcturus.exe`) | 98.70% (76/77) | 99.997% (469289/469302) |
+| `beta-setup` | Korean Beta (`SetUp.exe`) | 100.00% (63/63) | 100.00% (139264/139264) |
 | `e3-launcher` | E3 2001 English demo (`Launcher.exe`) | 100.00% (82/82) | 100.00% (81920/81920) |
 
 `jp-dvd-launcher` and `jp-cd-launcher` also build `lan_dvd.exe` and `lan_cd.exe` (the PE without packed assets), byte-identical too.
@@ -60,6 +61,7 @@ If you have an executable that is reported as unknown, please get in touch right
 <li><code>jewel-launcher</code> (2001-01-19 09:03:31 UTC)<br>Retail <code>bbed66b35da1c32d9e8680a3ac11f1b499180cbd</code> · Current <code>dad21510c475a36bea6b4ce0c8865a95a81e7d49</code></li>
 <li><code>china-launcher</code> (2002-12-25 09:08:05 UTC)<br>Retail <code>2f2d45a6de5ca6d6abb30175744ee93af1fb9105</code> · Current <code>f7aed37c5eec211802de69c84ca8e13bcfa36021</code></li>
 <li><code>limited-launcher</code> (2001-01-19 09:03:31 UTC)<br>Retail <code>1e4fea4a22543d6edf5c594d8dda1ab9c8fab3db</code> · Current <code>ceb21147efe0937c179c8bfbc709a6c33ef81201</code></li>
+<li><code>beta-setup</code> (2000-02-05 17:46:12 UTC)<br>Retail <code>c4ba83956edf368254d0b7a89f750791b8da1140</code> · <strong>byte-identical</strong></li>
 <li><code>e3-launcher</code> (2000-12-09 09:16:34 UTC)<br>Retail <code>b90bb30f7312247d87d90491c68041071b5bda5c</code> · <strong>byte-identical</strong></li>
 </ul>
 
@@ -91,7 +93,7 @@ The executables are written to `output/<target>/`. A table of built against reta
 | Search another folder for files | `BUILD.bat jp-dvd D:\folder` | `./build.sh --from /folder jp-dvd` |
 | Don't search mounted discs | | `./build.sh --no-scan jp-dvd` |
 | Pick a version, when several are present | `NMAKE limited VERSION=2` | `./build.sh --version 2 limited` |
-| Build one part of an edition | `BUILD.bat jp-dvd-game`, `jp-dvd-launcher`, `jp-cd-launcher`, ... | same |
+| Build one part of an edition | `BUILD.bat jp-dvd-game`, `jp-dvd-launcher`, `beta-setup`, ... | same |
 | Show what would be built | `set ARCKIT_DRYRUN=1` | |
 | Also search other fixed drives | `set ARCKIT_SCAN_ALL_DRIVES=1` | |
 

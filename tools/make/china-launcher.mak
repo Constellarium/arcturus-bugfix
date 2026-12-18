@@ -15,7 +15,7 @@ china-launcher:
 	@if not exist $(X):\build\china\Arcturus\obj mkdir $(X):\build\china\Arcturus\obj
 	@if not exist $(X):\build\china\Arcturus\linkbin mkdir $(X):\build\china\Arcturus\linkbin
 	@set PATH=$(T):\VC6RTM\VC98\Bin;$(SYSPATH)
-	@set INCLUDE=$(T):\VC6RTM\VC98\Include;$(T):\DX7\include;$(X):\src\Arcturus
+	@set INCLUDE=$(T):\VC6RTM\VC98\Include;$(T):\mssdk\include;$(X):\src\Arcturus
 	@set LIB=
 	cd $(X):\src\Arcturus
 	$(RUN) cl /nologo /c /O2 /ML /W3 /TP /GX /D ARC_RELEASE_KOREAN /D ARC_RELEASE_CHINA /Fo$(X):\build\china\Arcturus\obj\path_dx.obj path_dx.c
@@ -39,7 +39,7 @@ china-launcher:
 	copy /b /y $(T):\VC6RTM\VC98\Bin\CVTRES.EXE $(X):\build\china\Arcturus\linkbin\CVTRES.EXE
 	@set PATH=$(X):\build\china\Arcturus\linkbin;$(SYSPATH)
 	@set INCLUDE=
-	@set LIB=$(T):\DX7\lib;$(T):\VC6RTM\VC98\Lib
+	@set LIB=$(T):\mssdk\lib;$(T):\VC6RTM\VC98\Lib
 	cd $(X):\build\china\Arcturus
 	@if exist Arcturus.exe del Arcturus.exe
 	$(RUN) LINK.EXE /nologo /SUBSYSTEM:WINDOWS /MACHINE:X86 /OPT:REF /BASE:0x400000 /MAP:Arcturus.map /OUT:Arcturus.exe /NODEFAULTLIB:LIBCMT $(X):\build\china\Arcturus\obj\path_dx.obj $(X):\build\china\Arcturus\obj\winmain.obj $(X):\build\china\Arcturus\obj\ini_ui.obj $(X):\build\china\Arcturus\obj\bmp.obj $(X):\build\china\Arcturus\obj\settings.obj $(X):\build\china\Arcturus\obj\hwconfig.obj $(X):\build\china\Arcturus\obj\stream.obj Arcturus.res ddraw.lib dxguid.lib winmm.lib kernel32.lib user32.lib gdi32.lib advapi32.lib shell32.lib ole32.lib libc.lib libcp.lib

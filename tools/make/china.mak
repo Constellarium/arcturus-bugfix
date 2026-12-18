@@ -248,7 +248,7 @@ china:
 	@$(ARK) check fba5647145a7261756d897af95ced192784cac50 $(X):\build\china\ArcExe\link\rtm8168\LINK.EXE 9b4b7d00250effada4ec6b276b5105cacf776b46 $(X):\build\china\ArcExe\link\rtm8168\MSPDB60.DLL 6fe6b73c8f6069e2fb43f1f140e8201f6344adc3 $(X):\build\china\ArcExe\link\rtm8168\CVTRES.EXE
 	@set PATH=$(X):\build\china\ArcExe\link\rtm8168;$(SYSPATH)
 	@set INCLUDE=
-	@set LIB=$(T):\DX7\lib;$(T):\VC6RTM\VC98\Lib;$(T):\DXSDK\lib
+	@set LIB=$(T):\mssdk\lib;$(T):\VC6RTM\VC98\Lib;$(T):\DXSDK\lib
 	cd $(X):\build\china\ArcExe
 	@if exist link\ArcExe.exe del link\ArcExe.exe
 	$(RUN) LINK.EXE @<<link\arcexe.rsp

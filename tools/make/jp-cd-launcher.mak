@@ -14,7 +14,7 @@ jp-cd-launcher:
 	@set _LINK_=
 	@if not exist $(X):\build\jp-cd\Arcturus\obj mkdir $(X):\build\jp-cd\Arcturus\obj
 	@set PATH=$(T):\VS6\VC98\Bin;$(SYSPATH)
-	@set INCLUDE=$(T):\VS6\VC98\Include;$(T):\DX7\include;$(X):\src\Arcturus
+	@set INCLUDE=$(T):\VS6\VC98\Include;$(T):\mssdk\include;$(X):\src\Arcturus
 	@set LIB=
 	cd $(X):\src\Arcturus
 	$(RUN) cl /nologo /c /O2 /ML /W3 /TP /GX /D ARC_RELEASE_JPCD /Fo$(X):\build\jp-cd\Arcturus\obj\path_dx.obj path_dx.c
@@ -34,7 +34,7 @@ jp-cd-launcher:
 	$(ARK) rsrc2res $(X):\prerequisites\exe\jp-cd\1.13\Arcturus.exe $(X):\build\jp-cd\Arcturus\Arcturus.res
 	@set PATH=$(T):\linknat;$(SYSPATH)
 	@set INCLUDE=
-	@set LIB=$(T):\DX7\lib;$(T):\VS6\VC98\Lib
+	@set LIB=$(T):\mssdk\lib;$(T):\VS6\VC98\Lib
 	cd $(X):\build\jp-cd\Arcturus
 	@if exist lan_cd.exe del lan_cd.exe
 	$(RUN) LINK.EXE /nologo /SUBSYSTEM:WINDOWS /MACHINE:X86 /OPT:REF /BASE:0x400000 /MAP:lan_cd.map /OUT:lan_cd.exe /NODEFAULTLIB:LIBCMT $(X):\build\jp-cd\Arcturus\obj\path_dx.obj $(X):\build\jp-cd\Arcturus\obj\winmain.obj $(X):\build\jp-cd\Arcturus\obj\ini_ui.obj $(X):\build\jp-cd\Arcturus\obj\bmp.obj $(X):\build\jp-cd\Arcturus\obj\settings.obj $(X):\build\jp-cd\Arcturus\obj\hwconfig.obj $(X):\build\jp-cd\Arcturus\obj\stream.obj Arcturus.res ddraw.lib dxguid.lib winmm.lib kernel32.lib user32.lib gdi32.lib advapi32.lib shell32.lib ole32.lib libc.lib libcp.lib

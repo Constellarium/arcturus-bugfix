@@ -40,7 +40,7 @@ trial1999: linkq
 	copy /b /y $(X):\src\ArcExe\fieldplayer_util.cpp $(X):\build\trial1999\arcexe-src\fieldplayer_util.cpp
 # compile
 	@set PATH=$(SYSPATH)
-	@set INCLUDE=$(T):\DX7\include;$(T):\VC6RTM\VC98\Include;$(X):\releases\trial1999\src;$(X):\src\ArcExe
+	@set INCLUDE=$(T):\mssdk\include;$(T):\VC6RTM\VC98\Include;$(X):\releases\trial1999\src;$(X):\src\ArcExe
 	@set LIB=
 	cd $(X):\releases\trial1999\src
 	$(RUN) $(X):\build\trial1999\bin\CL.EXE /nologo /c /O2 /Gd /GX /GR /ML /W3 /TP /D WIN32 /D _WINDOWS /D NDEBUG /D _MBCS /D DIRECTINPUT_VERSION=0x0700 /D ARC_RELEASE_TRIAL1999 /FAs /Fa$(X):\build\trial1999\obj\act_res.asm /Fo$(X):\build\trial1999\obj\act_res.obj $(X):\releases\trial1999\src\act_res.cpp
@@ -181,7 +181,7 @@ trial1999: linkq
 	@$(ARK) stamp obj $(X):\build\trial1999\obj\standin_sdk_standins.obj
 # link
 	@set INCLUDE=
-	@set LIB=$(T):\DX7\lib;$(T):\VC6RTM\VC98\Lib
+	@set LIB=$(T):\mssdk\lib;$(T):\VC6RTM\VC98\Lib
 	cd $(X):\build\trial1999
 	@if exist real\ArcturusDx.exe del real\ArcturusDx.exe
 	$(RUN) $(X):\build\trial1999\bin\LINK.EXE @<<real.rsp

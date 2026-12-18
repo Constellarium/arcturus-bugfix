@@ -18,7 +18,7 @@
 set -u
 cd "$(dirname "$0")" || exit 1
 ROOT=$(pwd)
-TARGETS_ALL="jp-dvd jp-dvd-game jp-dvd-launcher jp-cd jp-cd-game jp-cd-launcher limited limited-game limited-launcher jewel jewel-game jewel-launcher rotp rotp-game rotp-launcher china china-game china-launcher beta trial1999 e3 e3-game e3-launcher all status"
+TARGETS_ALL="jp-dvd jp-dvd-game jp-dvd-launcher jp-cd jp-cd-game jp-cd-launcher limited limited-game limited-launcher jewel jewel-game jewel-launcher rotp rotp-game rotp-launcher china china-game china-launcher beta beta-game beta-setup trial1999 e3 e3-game e3-launcher all status"
 VERSION=""
 FROMS=()
 TARGETS=()
@@ -38,7 +38,7 @@ usage() {
     echo "  8  trial1999    Korean Trial (Dec 1999)"
     echo "  9  e3           E3 2001 English demo"
     echo "  A  all          every edition that has its files"
-    echo "also: <edition>-game, <edition>-launcher (one part of an edition), status (what is ready)"
+    echo "also: <edition>-game, <edition>-launcher, beta-setup (one part of an edition), status (what is ready)"
     echo "Put your files in prerequisites/ (see prerequisites/README.md), or mount the discs/ISOs."
 }
 

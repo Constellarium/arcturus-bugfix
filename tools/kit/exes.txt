@@ -21,4 +21,4 @@ bbed66b35da1c32d9e8680a3ac11f1b499180cbd	469305	exe\jewel\1.13	arcturus.exe	yes	
 b75b0f9e46862c1b7f5a416d7f9ab4d52320f1c1	27422720	exe\limited\1.13	patch-v113f.exe	no	v1.13f patch self-extractor
 2ea26998a512471af81ad61d7e8907b12bf1cc6e	2199552	exe\e3	ArcExe.exe	yes	E3 2001 demo game
 b90bb30f7312247d87d90491c68041071b5bda5c	81920	exe\e3	Launcher.exe	yes	E3 2001 demo launcher
-c4ba83956edf368254d0b7a89f750791b8da1140	139264	exe\beta	SetUp.exe	no	Korean Beta SetUp.exe
+c4ba83956edf368254d0b7a89f750791b8da1140	139264	exe\beta	SetUp.exe	yes	Korean Beta SetUp.exe

@@ -15,7 +15,7 @@ rotp-launcher: linkq
 	@if not exist $(X):\build\rotp\Arcturus\obj mkdir $(X):\build\rotp\Arcturus\obj
 	cd $(X):\src\Arcturus
 	@set PATH=$(T):\VC6SP6\VC98\Bin;$(T):\VC6RTM\VC98\Bin;$(SYSPATH)
-	@set INCLUDE=$(T):\VC6SP4\VC98\Include;$(T):\VC6RTM\VC98\Include;$(T):\DX7\include;$(X):\src\Arcturus
+	@set INCLUDE=$(T):\VC6SP4\VC98\Include;$(T):\VC6RTM\VC98\Include;$(T):\mssdk\include;$(X):\src\Arcturus
 	@set LIB=
 	$(RUN) cl /nologo /c /O2 /ML /W3 /TP /GX /D ARC_RELEASE_KOREAN /D ARC_RELEASE_ROTP /Fo$(X):\build\rotp\Arcturus\obj\path.obj path.c
 	@$(ARK) stamp obj $(X):\build\rotp\Arcturus\obj\path.obj
@@ -30,7 +30,7 @@ rotp-launcher: linkq
 	$(RUN) cl /nologo /c /O2 /ML /W3 /TP /GX /D ARC_RELEASE_KOREAN /D ARC_RELEASE_ROTP /Fo$(X):\build\rotp\Arcturus\obj\stream.obj stream.c
 	@$(ARK) stamp obj $(X):\build\rotp\Arcturus\obj\stream.obj
 	@set PATH=$(T):\VS6\VC98\Bin;$(SYSPATH)
-	@set INCLUDE=$(T):\VS6\VC98\Include;$(T):\DX7\include;$(X):\src\Arcturus
+	@set INCLUDE=$(T):\VS6\VC98\Include;$(T):\mssdk\include;$(X):\src\Arcturus
 	$(RUN) cl /nologo /c /O2 /ML /W3 /TP /GX /D ARC_RELEASE_KOREAN /D ARC_RELEASE_ROTP /Fo$(X):\build\rotp\Arcturus\obj\ini_ui_bmp.obj ini_ui_bmp.c
 	@$(ARK) stamp obj $(X):\build\rotp\Arcturus\obj\ini_ui_bmp.obj
 	$(ARK) rsrc2res $(X):\prerequisites\exe\rotp\1.13\Arcturus.exe $(X):\build\rotp\Arcturus\Arcturus.res

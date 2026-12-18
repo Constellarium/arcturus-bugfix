@@ -4,9 +4,10 @@ rem
 rem   BUILD.bat                  menu: one key per edition, no Enter
 rem   BUILD.bat <edition|all>    build that edition: jp-dvd (game + launcher),
 rem                              jp-cd, limited, jewel, rotp, china, beta,
-rem                              trial1999, e3, or all. Each edition except the Korean
-rem                              Beta and the 1999 trial builds its game and its launcher.
+rem                              trial1999, e3, or all. Each edition except trial1999
+rem                              builds its game and its launcher.
 rem                              Single targets: <edition>-game, <edition>-launcher
+rem                              (beta-setup for the Korean Beta SetUp.exe).
 rem   BUILD.bat <edition|all> <folder>
 rem                              also copy needed files from that folder
 rem Needed files on mounted discs and ISOs (CD/DVD drives, USB) are found and
@@ -86,11 +87,11 @@ if "%SEL%"=="7" set "SEL=beta"
 if "%SEL%"=="8" set "SEL=trial1999"
 if "%SEL%"=="9" set "SEL=e3"
 set "OK="
-for %%R in (all jp-dvd jp-dvd-game jp-dvd-launcher jp-cd jp-cd-game jp-cd-launcher limited limited-game limited-launcher jewel jewel-game jewel-launcher rotp rotp-game rotp-launcher china china-game china-launcher beta trial1999 e3 e3-game e3-launcher) do if /i "%SEL%"=="%%R" set "OK=1"
+for %%R in (all jp-dvd jp-dvd-game jp-dvd-launcher jp-cd jp-cd-game jp-cd-launcher limited limited-game limited-launcher jewel jewel-game jewel-launcher rotp rotp-game rotp-launcher china china-game china-launcher beta beta-game beta-setup trial1999 e3 e3-game e3-launcher) do if /i "%SEL%"=="%%R" set "OK=1"
 if not defined OK (
     echo Unknown edition "%SEL%".
     echo Use one of: jp-dvd jp-cd limited jewel rotp china beta trial1999 e3 all
-    echo ^(or ^<edition^>-game, ^<edition^>-launcher, or the menu keys 1-9 and A^)
+    echo ^(or ^<edition^>-game, ^<edition^>-launcher, beta-setup, or the menu keys 1-9 and A^)
     set "RC=1"
     goto end
 )

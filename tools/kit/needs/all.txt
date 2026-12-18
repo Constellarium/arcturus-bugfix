@@ -130,6 +130,11 @@ limited (Korea Jan 2001, Limited Edition 6CD) needs:
        include and lib folders of its DXSDK folder
   6. DirectX 7.0 or 7.0a SDK: the whole DXF folder
 
+beta-setup (Korean Beta SetUp.exe, Feb 2000) needs:
+  1. Your SetUp.exe from the Korean Beta (Feb 2000)
+       SHA-1 c4ba83956edf368254d0b7a89f750791b8da1140
+  2. The same Visual Studio 6.0, SP3, SP5 and DirectX 7.0/7.0a SDK folders as
+       the game; the SP3 disc's ENU folder also has the MFC folders and LIBCMT.LIB
 
 beta (Korea Beta, Feb 2000) needs:
   1. Your ArcturusDx.exe from the Korean Beta (Feb 2000)

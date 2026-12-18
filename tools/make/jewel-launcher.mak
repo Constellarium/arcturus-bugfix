@@ -14,7 +14,7 @@ jewel-launcher: linkq
 	@set _LINK_=
 	@if not exist $(X):\build\jewel\Arcturus\obj mkdir $(X):\build\jewel\Arcturus\obj
 	@set PATH=$(T):\VC6SP4\VC98\Bin;$(T):\VC6RTM\VC98\Bin;$(SYSPATH)
-	@set INCLUDE=$(T):\VC6SP4\VC98\Include;$(T):\VC6RTM\VC98\Include;$(T):\DX7\include;$(X):\src\Arcturus
+	@set INCLUDE=$(T):\VC6SP4\VC98\Include;$(T):\VC6RTM\VC98\Include;$(T):\mssdk\include;$(X):\src\Arcturus
 	@set LIB=
 	cd $(X):\src\Arcturus
 	$(RUN) cl /nologo /c /O2 /ML /W3 /TP /GX /D ARC_RELEASE_KOREAN /Fo$(X):\build\jewel\Arcturus\obj\path_dx.obj path_dx.c

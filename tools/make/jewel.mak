@@ -243,7 +243,7 @@ jewel: linkq
 # the patched LINK 6.00.8447 (target linkq in common.mak)
 	@set PATH=$(X):\build\linkq;$(SYSPATH)
 	@set INCLUDE=
-	@set LIB=$(T):\DX7\lib;$(T):\DXSDK\lib;$(T):\VS6SP5\VC98\Lib
+	@set LIB=$(T):\mssdk\lib;$(T):\DXSDK\lib;$(T):\VS6SP5\VC98\Lib
 	cd $(X):\build\jewel\ArcExe
 	@if exist link\ArcExe.exe del link\ArcExe.exe
 	$(RUN) LINK.EXE @<<link\arcexe.rsp

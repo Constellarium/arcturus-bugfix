@@ -462,6 +462,7 @@ static const release_t RELEASES[] = {
     {"china", "China game", "exe\\china\\1.13", "ArcExe.exe", 1},
     {"limited-launcher", "Korean Limited Edition launcher", "exe\\limited\\1.13", "arcturus.exe", 1},
     {"limited", "Korean Jan 2001 game (Limited Edition 6CD)", "exe\\limited\\1.13", "ArcExe.exe", 1},
+    {"beta-setup", "Korean Beta SetUp.exe", "exe\\beta", "SetUp.exe", 1},
     {"beta", "Korean Beta game (Feb 2000)", "exe\\beta", "ArcturusDx.exe", 1},
     {"trial1999", "Korean trial game (Dec 1999)", "exe\\trial1999", "ArcturusDx.exe", 1},
     {"e3-launcher", "E3 2001 English demo launcher", "exe\\e3", "Launcher.exe", 1},
@@ -976,6 +977,10 @@ static int cmd_finish(const char *sel)
         } else if (strcmp(r->id, "rotp-launcher") == 0) {
             char *a = strf("%s\\rotp\\Arcturus\\Arcturus.exe", BUILT);
             out_file("rotp", a, "Arcturus.exe", "rotp-launcher", exe_sha1("exe\\rotp\\1.13", "Arcturus.exe"), "");
+            free(a);
+        } else if (strcmp(r->id, "beta-setup") == 0) {
+            char *a = strf("%s\\beta\\SetUp\\SetUp.exe", BUILT);
+            out_file("beta", a, "SetUp.exe", "beta-setup", exe_sha1("exe\\beta", "SetUp.exe"), "");
             free(a);
         } else {
             /* with exes of several versions present, each version gets its own output folder */

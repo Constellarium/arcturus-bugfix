@@ -21,7 +21,7 @@ jp-dvd-launcher:
 	@if not exist $(X):\build\jp-dvd\Arcturus\obj mkdir $(X):\build\jp-dvd\Arcturus\obj
 # compile (flags per file from releases\jp-dvd\Arcturus\flags_cpp_ml.txt)
 	@set PATH=$(T):\VS6\VC98\Bin;$(SYSPATH)
-	@set INCLUDE=$(T):\VS6\VC98\Include;$(T):\DX7\include;$(X):\src\Arcturus
+	@set INCLUDE=$(T):\VS6\VC98\Include;$(T):\mssdk\include;$(X):\src\Arcturus
 	@set LIB=
 	cd $(X):\src\Arcturus
 	$(RUN) cl /nologo /c /O2 /ML /W3 /TP /GX /Fo$(X):\build\jp-dvd\Arcturus\obj\path_dx.obj path_dx.c
@@ -43,7 +43,7 @@ jp-dvd-launcher:
 # link with the stock LINK 6.00.8447 (Windows msvcrt.dll gives the XP-family qsort it needs)
 	@set PATH=$(T):\linknat;$(SYSPATH)
 	@set INCLUDE=
-	@set LIB=$(T):\DX7\lib;$(T):\VS6\VC98\Lib
+	@set LIB=$(T):\mssdk\lib;$(T):\VS6\VC98\Lib
 	cd $(X):\build\jp-dvd\Arcturus
 	@if exist lan_dvd.exe del lan_dvd.exe
 	$(RUN) LINK.EXE /nologo /SUBSYSTEM:WINDOWS /MACHINE:X86 /OPT:REF /BASE:0x400000 /MAP:lan_dvd.map /OUT:lan_dvd.exe /NODEFAULTLIB:LIBCMT $(X):\build\jp-dvd\Arcturus\obj\path_dx.obj $(X):\build\jp-dvd\Arcturus\obj\winmain.obj $(X):\build\jp-dvd\Arcturus\obj\ini_ui.obj $(X):\build\jp-dvd\Arcturus\obj\bmp.obj $(X):\build\jp-dvd\Arcturus\obj\settings.obj $(X):\build\jp-dvd\Arcturus\obj\hwconfig.obj $(X):\build\jp-dvd\Arcturus\obj\stream.obj Arcturus.res ddraw.lib dxguid.lib winmm.lib kernel32.lib user32.lib gdi32.lib advapi32.lib shell32.lib ole32.lib libc.lib libcp.lib

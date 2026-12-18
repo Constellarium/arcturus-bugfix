@@ -46,7 +46,7 @@ beta: linkq
 	copy /b /y $(X):\src\ArcExe\fieldplayer_util.cpp $(X):\build\beta\arcexe-src\fieldplayer_util.cpp
 # compile
 	@set PATH=$(SYSPATH)
-	@set INCLUDE=$(T):\DX7\include;$(T):\VC6RTM\VC98\Include;$(X):\releases\beta\src;$(X):\src\ArcExe
+	@set INCLUDE=$(T):\mssdk\include;$(T):\VC6RTM\VC98\Include;$(X):\releases\beta\src;$(X):\src\ArcExe
 	@set LIB=
 	cd $(X):\releases\beta\src
 	$(RUN) $(X):\build\beta\bin\CL.EXE /nologo /c /O2 /Gd /GX /GR /ML /W3 /TP /D WIN32 /D _WINDOWS /D NDEBUG /D _MBCS /D DIRECTINPUT_VERSION=0x0700 /D ARC_RELEASE_BETA /FAs /Fa$(X):\build\beta\obj\CCaption.asm /Fo$(X):\build\beta\obj\CCaption.obj $(X):\releases\beta\src\CCaption.cpp
@@ -215,7 +215,7 @@ beta: linkq
 	$(RUN) $(X):\build\beta\libtool\LIB.EXE /nologo /machine:i386 /def /out:fmod.lib fmodstub.obj
 	@$(ARK) stamp lib fmod.lib
 # link
-	@set LIB=$(T):\DX7\lib;$(T):\VC6RTM\VC98\Lib
+	@set LIB=$(T):\mssdk\lib;$(T):\VC6RTM\VC98\Lib
 	cd $(X):\build\beta
 	@if exist real\ArcturusDx.exe del real\ArcturusDx.exe
 	$(RUN) $(X):\build\beta\bin\LINK.EXE @<<real.rsp

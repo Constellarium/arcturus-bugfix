@@ -16,7 +16,7 @@ e3-launcher: linkq
 	@if not exist $(X):\build\e3\Arcturus\linkbin mkdir $(X):\build\e3\Arcturus\linkbin
 	cd $(X):\src\Arcturus
 	@set PATH=$(T):\VC6SP4\VC98\Bin;$(T):\VC6RTM\VC98\Bin;$(SYSPATH)
-	@set INCLUDE=$(T):\VC6SP4\VC98\Include;$(T):\VC6RTM\VC98\Include;$(T):\DX7\include;$(X):\src\Arcturus
+	@set INCLUDE=$(T):\VC6SP4\VC98\Include;$(T):\VC6RTM\VC98\Include;$(T):\mssdk\include;$(X):\src\Arcturus
 	@set LIB=
 	$(RUN) cl /nologo /c /O2 /ML /W3 /TP /GX /D ARC_RELEASE_KOREAN /D ARC_RELEASE_E3 /Fo$(X):\build\e3\Arcturus\obj\path_dx.obj path_dx.c
 	@$(ARK) stamp obj $(X):\build\e3\Arcturus\obj\path_dx.obj
@@ -27,7 +27,7 @@ e3-launcher: linkq
 	$(RUN) cl /nologo /c /O2 /ML /W3 /TP /GX /D ARC_RELEASE_KOREAN /D ARC_RELEASE_E3 /Fo$(X):\build\e3\Arcturus\obj\stream.obj stream.c
 	@$(ARK) stamp obj $(X):\build\e3\Arcturus\obj\stream.obj
 	@set PATH=$(T):\VC6RTM\VC98\Bin;$(SYSPATH)
-	@set INCLUDE=$(T):\VC6RTM\VC98\Include;$(T):\DX7\include;$(X):\src\Arcturus
+	@set INCLUDE=$(T):\VC6RTM\VC98\Include;$(T):\mssdk\include;$(X):\src\Arcturus
 	$(RUN) cl /nologo /c /O2 /ML /W3 /TP /GX /D ARC_RELEASE_KOREAN /D ARC_RELEASE_E3 /Fo$(X):\build\e3\Arcturus\obj\ini_ui.obj ini_ui.c
 	@$(ARK) stamp obj $(X):\build\e3\Arcturus\obj\ini_ui.obj
 	$(RUN) cl /nologo /c /O2 /ML /W3 /TP /GX /D ARC_RELEASE_KOREAN /D ARC_RELEASE_E3 /Fo$(X):\build\e3\Arcturus\obj\bmp.obj bmp.c
@@ -41,7 +41,7 @@ e3-launcher: linkq
 	copy /b /y $(T):\VC6RTM\VC98\Bin\CVTRES.EXE $(X):\build\e3\Arcturus\linkbin\CVTRES.EXE
 	@set PATH=$(X):\build\e3\Arcturus\linkbin;$(SYSPATH)
 	@set INCLUDE=
-	@set LIB=$(T):\DX7\lib;$(T):\VC6RTM\VC98\Lib
+	@set LIB=$(T):\mssdk\lib;$(T):\VC6RTM\VC98\Lib
 	cd $(X):\build\e3\Arcturus
 	@if exist Launcher.exe del Launcher.exe
 	$(RUN) LINK.EXE /nologo /SUBSYSTEM:WINDOWS /MACHINE:X86 /OPT:REF /BASE:0x400000 /MAP:Launcher.map /OUT:Launcher.exe /NODEFAULTLIB:LIBCMT $(X):\build\e3\Arcturus\obj\path_dx.obj $(X):\build\e3\Arcturus\obj\winmain.obj $(X):\build\e3\Arcturus\obj\ini_ui.obj $(X):\build\e3\Arcturus\obj\bmp.obj $(X):\build\e3\Arcturus\obj\settings.obj $(X):\build\e3\Arcturus\obj\hwconfig.obj $(X):\build\e3\Arcturus\obj\stream.obj Arcturus.res ddraw.lib dxguid.lib winmm.lib kernel32.lib user32.lib gdi32.lib advapi32.lib shell32.lib ole32.lib libc.lib libcp.lib

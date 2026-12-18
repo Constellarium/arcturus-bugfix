@@ -243,7 +243,7 @@ limited: linkq
 # the patched LINK 6.00.8447 (target linkq in common.mak)
 	@set PATH=$(X):\build\linkq;$(SYSPATH)
 	@set INCLUDE=
-	@set LIB=$(T):\VC6SP4\VC98\Lib;$(T):\DX7\lib;$(T):\DXSDK\lib;$(T):\VC6RTM\VC98\Lib
+	@set LIB=$(T):\VC6SP4\VC98\Lib;$(T):\mssdk\lib;$(T):\DXSDK\lib;$(T):\VC6RTM\VC98\Lib
 	cd $(X):\build\limited\ArcExe
 	@if exist link\ArcExe.exe del link\ArcExe.exe
 	$(RUN) LINK.EXE @<<link\arcexe.rsp

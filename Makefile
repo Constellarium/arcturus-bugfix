@@ -10,10 +10,9 @@
 #   <path>\NMAKE.EXE limited VERSION=2     the 2nd version, when several are in prerequisites\
 #   <path>\NMAKE.EXE scan [FROM=...]       sort prerequisites, then copy what is still missing from discs/ISOs
 # Editions: jp-dvd jp-cd limited jewel rotp china beta trial1999 e3 (tools\kit\editions.txt).
-# Each edition except the Korean Beta and the 1999 trial builds its game and its
-# launcher together, into the same output folder; the launcher is skipped (one line)
-# if its own files are missing.
-# <edition>-game and <edition>-launcher build one part.
+# Each edition except trial1999 builds its game and its launcher together, into the
+# same output folder; the launcher is skipped (one line) if its own files are missing.
+# <edition>-game and <edition>-launcher (beta-setup for the Korean Beta) build one part.
 # BUILD.bat is the menu in front of this makefile; build.sh runs it under Wine.
 #
 # Each release target runs, in order:
@@ -57,6 +56,7 @@ do-all: helper
 	-@if exist build\kit\ready-china.txt cmd /c tools\kit\submake.cmd china
 	-@if exist build\kit\ready-limited-launcher.txt cmd /c tools\kit\submake.cmd limited-launcher
 	-@if exist build\kit\ready-limited.txt cmd /c tools\kit\submake.cmd limited
+	-@if exist build\kit\ready-beta-setup.txt cmd /c tools\kit\submake.cmd beta-setup
 	-@if exist build\kit\ready-beta.txt cmd /c tools\kit\submake.cmd beta
 	-@if exist build\kit\ready-trial1999.txt cmd /c tools\kit\submake.cmd trial1999
 	-@if exist build\kit\ready-e3-launcher.txt cmd /c tools\kit\submake.cmd e3-launcher
@@ -163,8 +163,19 @@ limited-launcher: helper
 
 beta: helper
 	@$(ARK) prepare . beta "$(FROM)" "$(VERSION)"
-	-@cmd /c tools\kit\submake.cmd beta
+	-@if exist build\kit\ready-beta-setup.txt cmd /c tools\kit\submake.cmd beta-setup
+	-@if exist build\kit\ready-beta.txt cmd /c tools\kit\submake.cmd beta
 	@$(ARK) finish . beta "$(VERSION)"
+
+beta-game: helper
+	@$(ARK) prepare . beta-game "$(FROM)" "$(VERSION)"
+	-@if exist build\kit\ready-beta.txt cmd /c tools\kit\submake.cmd beta
+	@$(ARK) finish . beta-game "$(VERSION)"
+
+beta-setup: helper
+	@$(ARK) prepare . beta-setup "$(FROM)"
+	-@cmd /c tools\kit\submake.cmd beta-setup
+	@$(ARK) finish . beta-setup
 
 trial1999: helper
 	@$(ARK) prepare . trial1999 "$(FROM)" "$(VERSION)"

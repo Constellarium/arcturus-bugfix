@@ -9,3 +9,7 @@ beta (Korea Beta, Feb 2000) needs:
        MSDIS110.DLL is in COMMON\MSDEV98\BIN on the SP4 disc if the SP5
        folder does not have it.
   5. DirectX 7.0 or 7.0a SDK: the whole DXF folder
+
+The Korean Beta SetUp.exe (beta-setup) also needs its SetUp.exe
+(SHA-1 c4ba83956edf368254d0b7a89f750791b8da1140); the SP3 disc's ENU folder also
+has the MFC folders and LIBCMT.LIB it uses.

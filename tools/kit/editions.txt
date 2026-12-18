@@ -9,6 +9,6 @@
 4	jewel	Jewel Case (Aug 2001)	jewel	jewel-launcher
 5	rotp	Romance of the Package	rotp	rotp-launcher
 6	china	China	china	china-launcher
-7	beta	Korean Beta (Feb 2000)	beta	-
+7	beta	Korean Beta (Feb 2000)	beta	beta-setup
 8	trial1999	Korean Trial (Dec 1999)	trial1999	-
 9	e3	E3 2001 English demo	e3	e3-launcher
