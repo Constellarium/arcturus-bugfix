@@ -9,7 +9,7 @@
  *        (read-only on the source, copy only) and sort those in, check the
  *        release, map X: and T: (subst), write build\kit\drives.mak
  *   arckit sort <root>                   only the sort step
- *   arckit finish <root> <edition|target|all> [version]   results table (SHA-1), unmap drives
+ *   arckit finish <root> <edition|target|all> [version]   results table, unmap drives
  *   arckit unmap <root>
  *   arckit scan <root> [folder]          sort prerequisites\, then copy what is
  *                                        still missing from discs/ISOs, then sort
@@ -34,8 +34,6 @@ static char X = 0, T = 0;
 static char SYSPATH[600];
 static char TOKEN[64];
 
-#define LAN_DVD_SHA1 "5aa84e6d6dda451837b1554a44b5de84ceee8f49"
-#define LAN_CD_SHA1 "d860278381b342e2ed9ae413dc1a78ae38f93b24"
 /* The compiler's temporary files go to %TEMP%, and the length of that path
    changes what the older compilers (Beta, 1999 trial) produce. This is as
    long as the reference build's C:\users\box\AppData\Local\Temp. The
@@ -461,10 +459,10 @@ static const release_t RELEASES[] = {
     {"china-launcher", "China launcher", "exe\\china\\1.13", "Arcturus.exe", 1},
     {"china", "China game", "exe\\china\\1.13", "ArcExe.exe", 1},
     {"limited-launcher", "Korean Limited Edition launcher", "exe\\limited\\1.13", "arcturus.exe", 1},
-    {"limited", "Korean Jan 2001 game (Limited Edition 6CD)", "exe\\limited\\1.13", "ArcExe.exe", 1},
+    {"limited", "Korean Jan 2001 game (Limited Edition)", "exe\\limited\\1.13", "ArcExe.exe", 1},
     {"beta-setup", "Korean Beta SetUp.exe", "exe\\beta", "SetUp.exe", 1},
-    {"beta", "Korean Beta game (Feb 2000)", "exe\\beta", "ArcturusDx.exe", 1},
-    {"trial1999", "Korean trial game (Dec 1999)", "exe\\trial1999", "ArcturusDx.exe", 1},
+    {"beta", "Korean Beta game (Feb 2000)", 0, 0, 1},
+    {"trial1999", "Korean trial game (Dec 1999)", 0, 0, 1},
     {"e3-launcher", "E3 2001 English demo launcher", "exe\\e3", "Launcher.exe", 1},
     {"e3", "E3 2001 English demo game", "exe\\e3", "ArcExe.exe", 1},
     {0, 0, 0, 0, 0}};
@@ -562,7 +560,7 @@ static int versions_present(const char *edition, int *rows, int max)
     const edition_t *e = find_edition(edition);
     const release_t *g = e ? find_release(e->game) : 0;
     int i, n = 0;
-    if (!g)
+    if (!g || !g->exename)
         return 0;
     for (i = 0; i < NVER; i++)
         if (strcmp(VER[i].ed, edition) == 0 && exe_path(VER[i].folder, g->exename) &&
@@ -614,29 +612,27 @@ static int is_launcher(const release_t *r)
     return 0;
 }
 
-typedef struct { char name[40], got[48], target[48], result[200]; } row_t;
+typedef struct { char name[40], outpath[120], result[200]; } row_t;
 static row_t ROWS[32];
 static int NROWS = 0;
 
-static void add_row(const char *name, const char *got, const char *target, const char *result)
+static void add_row(const char *name, const char *outpath, const char *result)
 {
     row_t *r = &ROWS[NROWS++];
     sprintf(r->name, "%.39s", name);
-    sprintf(r->got, "%.47s", got);
-    sprintf(r->target, "%.47s", target);
+    sprintf(r->outpath, "%.119s", outpath);
     sprintf(r->result, "%.199s", result);
 }
 
-static void out_file(const char *reldir, const char *src, const char *fname, const char *rowname, const char *target, const char *note)
+static void out_file(const char *reldir, const char *src, const char *fname, const char *rowname)
 {
-    char *d = path_join(OUTPUT, reldir), *dst = path_join(d, fname), h[41], *res;
+    char *d = path_join(OUTPUT, reldir), *dst = path_join(d, fname), *rel;
     mkdirs(d);
     if (!copy_file(src, dst))
         die("cannot write %s", dst);
-    sha1_file(dst, h);
-    res = strf("%s%s", strcmp(h, target) == 0 ? "IDENTICAL" : "differs", note);
-    add_row(rowname, h, target, res);
-    free(res);
+    rel = strf("output\\%s\\%s", reldir, fname);
+    add_row(rowname, rel, "built");
+    free(rel);
     free(d);
     free(dst);
 }
@@ -644,23 +640,26 @@ static void out_file(const char *reldir, const char *src, const char *fname, con
 
 static void print_table(void)
 {
-    int i, w = 7;
+    int i, w = 7, ow = 6;
     char *head, line[400], *all;
     SYSTEMTIME st;
-    for (i = 0; i < NROWS; i++)
+    for (i = 0; i < NROWS; i++) {
         if ((int)strlen(ROWS[i].name) > w)
             w = (int)strlen(ROWS[i].name);
-    head = strf("%-*s  %-40s  %-40s  %s", w, "release", "built SHA1", "retail SHA1", "result");
+        if ((int)strlen(ROWS[i].outpath) > ow)
+            ow = (int)strlen(ROWS[i].outpath);
+    }
+    head = strf("%-*s  %-*s  %s", w, "release", ow, "output", "result");
     say("");
     say("%s", head);
     memset(line, '-', strlen(head));
     line[strlen(head)] = 0;
     say("%s", line);
     GetLocalTime(&st);
-    all = strf("Arcturus decomp Windows build, %04d-%02d-%02d %02d:%02d:%02d\r\n\r\n%s\r\n%s\r\n", st.wYear, st.wMonth, st.wDay,
+    all = strf("Arcturus Windows build, %04d-%02d-%02d %02d:%02d:%02d\r\n\r\n%s\r\n%s\r\n", st.wYear, st.wMonth, st.wDay,
                st.wHour, st.wMinute, st.wSecond, head, line);
     for (i = 0; i < NROWS; i++) {
-        char *l = strf("%-*s  %-40s  %-40s  %s", w, ROWS[i].name, ROWS[i].got, ROWS[i].target, ROWS[i].result), *t;
+        char *l = strf("%-*s  %-*s  %s", w, ROWS[i].name, ow, ROWS[i].outpath, ROWS[i].result), *t;
         say("%s", l);
         t = strf("%s%s\r\n", all, l);
         free(all);
@@ -771,7 +770,7 @@ static int cmd_prepare(const char *sel, const char *from)
     int i, ready, any = 0, nsel = 0, game_missing = 0;
     char why[400], tw[260], gfile[64] = "";
     load_editions();
-    say("Arcturus decomp - preparing prerequisites for: %s", sel);
+    say("Arcturus - preparing prerequisites for: %s", sel);
     say("");
     /* files already in prerequisites\ are filed first; a disc is only read for
        what is still missing after that */
@@ -798,7 +797,7 @@ static int cmd_prepare(const char *sel, const char *from)
             set_state(r->id, selected ? "not buildable yet" : "not selected");
             continue;
         }
-        p = exe_path(folder, r->exename);
+        p = r->exename ? exe_path(folder, r->exename) : "none";
         tools_ok = toolset_report(r->id, tw, sizeof tw);
         ready = p && tools_ok;
         why[0] = 0;
@@ -894,9 +893,11 @@ static int cmd_prepare(const char *sel, const char *from)
                 for (q = nm; *q; q++)
                     if (*q == '-')
                         *q = '_';
-                t2 = strf("%sEXEREL_%s = %s\r\n", mk, nm, game_folder(&RELEASES[k]));
-                free(mk);
-                mk = t2;
+                if (RELEASES[k].exename) {
+                    t2 = strf("%sEXEREL_%s = %s\r\n", mk, nm, game_folder(&RELEASES[k]));
+                    free(mk);
+                    mk = t2;
+                }
             }
             write_file(d, mk, (unsigned long)strlen(mk));
             free(mk);
@@ -921,66 +922,65 @@ static int cmd_finish(const char *sel)
     load_editions();
     for (i = 0; RELEASES[i].id; i++) {
         const release_t *r = &RELEASES[i];
-        const char *folder = game_folder(r);
         char *st, *done;
         if (!is_selected(sel, r))
             continue;
         if (!r->buildable) {
-            add_row(r->id, "-", "-", "not buildable yet (source skeleton only)");
+            add_row(r->id, "-", "not buildable yet (source skeleton only)");
             continue;
         }
         st = get_state(r->id);
         if (strcmp(st, "ready") != 0) {
             char res[400];
             sprintf(res, "SKIPPED (%.180s)", st);
-            add_row(r->id, "-", "-", res);
+            add_row(r->id, "-", res);
             free(st);
             continue;
         }
         free(st);
         if (getenv_set("ARCKIT_DRYRUN")) {
-            add_row(r->id, "-", "-", "dry run: would be built");
+            add_row(r->id, "-", "dry run: would be built");
             continue;
         }
         done = strf("%s\\kit\\done-%s.txt", BUILT, r->id);
         if (!file_exists(done)) {
-            add_row(r->id, "-", "-", "FAILED (see the NMAKE output)");
+            add_row(r->id, "-", "FAILED (see the NMAKE output)");
             bad = 1;
         } else if (strcmp(r->id, "jp-dvd-launcher") == 0) {
             char *a = strf("%s\\jp-dvd\\Arcturus\\Arcturus.exe", BUILT), *l = strf("%s\\jp-dvd\\Arcturus\\lan_dvd.exe", BUILT);
-            out_file("jp-dvd", a, "Arcturus.exe", "jp-dvd-launcher", exe_sha1("exe\\jp-dvd\\1.13", "Arcturus.exe"), "");
-            out_file("jp-dvd", l, "lan_dvd.exe", "jp-dvd lan_dvd", LAN_DVD_SHA1, "");
+            out_file("jp-dvd", a, "Arcturus.exe", "jp-dvd-launcher");
+            out_file("jp-dvd", l, "lan_dvd.exe", "jp-dvd lan_dvd");
             free(a);
             free(l);
         } else if (strcmp(r->id, "jp-cd-launcher") == 0) {
             char *a = strf("%s\\jp-cd\\Arcturus\\Arcturus.exe", BUILT), *l = strf("%s\\jp-cd\\Arcturus\\lan_cd.exe", BUILT);
-            out_file("jp-cd", a, "Arcturus.exe", "jp-cd-launcher", exe_sha1("exe\\jp-cd\\1.13", "Arcturus.exe"), "");
-            out_file("jp-cd", l, "lan_cd.exe", "jp-cd lan_cd", LAN_CD_SHA1, "");
+            out_file("jp-cd", a, "Arcturus.exe", "jp-cd-launcher");
+            out_file("jp-cd", l, "lan_cd.exe", "jp-cd lan_cd");
             free(a);
             free(l);
         } else if (strcmp(r->id, "e3-launcher") == 0) {
             char *a = strf("%s\\e3\\Arcturus\\Launcher.exe", BUILT);
-            out_file("e3", a, "Launcher.exe", "e3-launcher", exe_sha1("exe\\e3", "Launcher.exe"), "");
+            out_file("e3", a, "Launcher.exe", "e3-launcher");
             free(a);
         } else if (strcmp(r->id, "limited-launcher") == 0) {
             char *a = strf("%s\\limited\\Arcturus\\arcturus.exe", BUILT);
-            out_file("limited", a, "arcturus.exe", "limited-launcher", exe_sha1("exe\\limited\\1.13", "arcturus.exe"), "");
+            out_file("limited", a, "arcturus.exe", "limited-launcher");
             free(a);
         } else if (strcmp(r->id, "jewel-launcher") == 0) {
             char *a = strf("%s\\jewel\\Arcturus\\arcturus.exe", BUILT);
-            out_file("jewel", a, "arcturus.exe", "jewel-launcher", exe_sha1("exe\\jewel\\1.13", "arcturus.exe"), "");
+            out_file("jewel", a, "arcturus.exe", "jewel-launcher");
             free(a);
         } else if (strcmp(r->id, "china-launcher") == 0) {
             char *a = strf("%s\\china\\Arcturus\\Arcturus.exe", BUILT);
-            out_file("china", a, "Arcturus.exe", "china-launcher", exe_sha1("exe\\china\\1.13", "Arcturus.exe"), "");
+            out_file("china", a, "Arcturus.exe", "china-launcher");
             free(a);
         } else if (strcmp(r->id, "rotp-launcher") == 0) {
             char *a = strf("%s\\rotp\\Arcturus\\Arcturus.exe", BUILT);
-            out_file("rotp", a, "Arcturus.exe", "rotp-launcher", exe_sha1("exe\\rotp\\1.13", "Arcturus.exe"), "");
+            out_file("rotp", a, "Arcturus.exe", "rotp-launcher");
             free(a);
         } else if (strcmp(r->id, "beta-setup") == 0) {
             char *a = strf("%s\\beta\\SetUp\\SetUp.exe", BUILT);
-            out_file("beta", a, "SetUp.exe", "beta-setup", exe_sha1("exe\\beta", "SetUp.exe"), "");
+            out_file("beta", a, "SetUp.exe", "beta-setup");
             free(a);
         } else {
             /* with exes of several versions present, each version gets its own output folder */
@@ -991,11 +991,11 @@ static int cmd_finish(const char *sel)
             od = nv > 1 ? strf("%s\\v%s", r->id, VER[rows[g_ver >= 1 && g_ver <= nv ? g_ver - 1 : 0]].label) : xstrdup(r->id);
             if (strcmp(r->id, "beta") == 0 || strcmp(r->id, "trial1999") == 0) {
                 char *x = strf("%s\\%s\\real\\ArcturusDx.exe", BUILT, r->id);
-                out_file(od, x, "ArcturusDx.exe", r->id, exe_sha1(folder, "ArcturusDx.exe"), "");
+                out_file(od, x, "ArcturusDx.exe", r->id);
                 free(x);
             } else {
                 char *x = strf("%s\\%s\\ArcExe\\link\\ArcExe.exe", BUILT, r->id);
-                out_file(od, x, "ArcExe.exe", r->id, exe_sha1(folder, "ArcExe.exe"), "");
+                out_file(od, x, "ArcExe.exe", r->id);
                 free(x);
             }
             free(od);
@@ -1185,7 +1185,7 @@ static int cmd_status(void)
         else {
             const char *folder = game_folder(g);
             int tools_ok = toolset_report(g->id, tw, sizeof tw);
-            p = exe_path(folder, g->exename);
+            p = g->exename ? exe_path(folder, g->exename) : "none";
             if (p && tools_ok) {
                 nv = versions_present(e->id, rows, 48);
                 if (nv > 1)

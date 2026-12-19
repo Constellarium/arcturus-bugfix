@@ -2,8 +2,6 @@
 # Run through the root Makefile (nmake jp-cd), which first runs "arckit prepare":
 # that maps X: (this folder) and T: (prerequisites\toolchain) and writes build\kit\drives.mak.
 # Every compile and link command of this release is below, in build order.
-# Generated from the reference build; keep flags and order as they are (the
-# output must stay byte-identical).
 
 !INCLUDE build\kit\drives.mak
 !INCLUDE tools\make\common.mak

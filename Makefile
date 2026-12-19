@@ -1,4 +1,4 @@
-# Arcturus decomp - NMAKE makefile (VC6 NMAKE 6.00, any copy).
+# Arcturus - NMAKE makefile (VC6 NMAKE 6.00, any copy).
 #
 # From a command prompt in this folder:
 #   <path>\NMAKE.EXE jp-dvd                build one edition (Japan DVD: the game and its launcher)
@@ -24,7 +24,7 @@
 #               with subst, write build\kit\drives.mak; stops with the list of
 #               discs/folders to copy if something is missing
 #   3. tools\make\<release>.mak   every compile and link command of the release
-#   4. finish   results table (SHA-1 against the retail files), unmap the drives
+#   4. finish   results table, unmap the drives
 
 ARK = build\kit\arckit.exe
 HELPERSRC = tools\kit\arckit.c tools\kit\sort.c tools\kit\pe.c tools\kit\sha1.c tools\kit\util.c tools\kit\kit.h tools\kit\kw.h

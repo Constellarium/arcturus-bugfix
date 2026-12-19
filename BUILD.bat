@@ -1,5 +1,5 @@
 @echo off
-rem Arcturus decomp - Windows build starter.
+rem Arcturus - Windows build starter.
 rem
 rem   BUILD.bat                  menu: one key per edition, no Enter
 rem   BUILD.bat <edition|all>    build that edition: jp-dvd (game + launcher),
@@ -33,7 +33,7 @@ if defined FROM if "!FROM:~-1!"=="\" set "FROM=!FROM:~0,-1!"
 set "RC=0"
 
 echo.
-echo Arcturus decomp - Windows build
+echo Arcturus - Windows build
 echo.
 
 rem ---- 1. NMAKE: prerequisites\ first, else a mounted VS6 CD1 ------------------

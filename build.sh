@@ -14,7 +14,7 @@
 #
 # Needs only wine (and the usual coreutils: find, sha1sum, cp). Uses its own
 # Wine prefix in build/wineprefix (never ~/.wine). Discs and folders are only
-# read: matching files are copied into prerequisites/, nothing else.
+# read: needed files are copied into prerequisites/, nothing else.
 set -u
 cd "$(dirname "$0")" || exit 1
 ROOT=$(pwd)

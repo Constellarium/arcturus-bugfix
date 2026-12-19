@@ -1,5 +1,5 @@
-limited (Korea Jan 2001, Limited Edition 6CD) needs:
-  1. Your ArcExe.exe from Limited Edition 6CD disc 0 / v1.13f patch
+limited (Korea Jan 2001, Limited Edition) needs:
+  1. Your ArcExe.exe from Limited Edition disc 0 / v1.13f patch
        SHA-1 90aee30bb85ca89c1f43bae8743aed9a26f67553
   2. Visual Studio 6.0 CD1: the whole VC98 folder
   3. Visual Studio 6.0 Service Pack 4 disc (MSDN Select CD X05-86592):
