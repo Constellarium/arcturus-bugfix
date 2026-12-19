@@ -95,6 +95,8 @@ public:
     // the ground height under *pos, counting the tops of 3D
     // models up to 1 unit above the feet.
     float GetGroundHeight(const CVector* pos);
+    // BUG-FIELD-004: ground for placing an actor, counting model tops up to a jump above the terrain.
+    float GetPlacementHeight(const CVector* pos);
     // delete one actor and take it off the actor list.
     void  RemoveActor(CActor* actor);
 

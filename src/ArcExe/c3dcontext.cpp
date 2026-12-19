@@ -250,6 +250,29 @@ float C3dContext::GetGroundHeight(const CVector* pos)
     return height;
 }
 
+// BUG-FIELD-004: placements ask from a jump height above the terrain, so a
+// placed actor lands on a deck, bridge or step over its x/z instead of
+// inside it. Walking still uses GetGroundHeight and its 1-unit rule.
+float C3dContext::GetPlacementHeight(const CVector* pos)
+{
+    float height = m_attr->GetHeight(pos->x, pos->z);
+    CVector probe = *pos;
+    probe.y = height - 19.5f;   // peak of a jump (-3 speed, 0.25 gravity)
+
+    std::list<C3dActor*>* bucket = m_quadRoot.Find(pos->x, pos->z, 0);
+    if (bucket == NULL)
+        return height;
+    std::list<C3dActor*>::iterator iter = bucket->begin();
+    while (iter != bucket->end())
+    {
+        C3dActor* actor = *iter;
+        if (actor->m_boxes.size() && actor->m_blockType == 0)
+            actor->RaiseHeight(&probe, &height);
+        iter++;
+    }
+    return height;
+}
+
 void C3dContext::RemoveActor(CActor* actor)
 {
     std::list<CUnkActorPlaceholder*>::iterator iter = m_actors.begin();

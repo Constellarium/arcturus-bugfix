@@ -375,7 +375,8 @@ void CPlayer::Message(CActor* sender, int msg, int a, int b, int c)
         }
         else
         {
-            m_groundY = GetWorld()->GetGroundHeight(&m_pos);
+            // BUG-FIELD-004: place on the highest surface within a jump of the terrain.
+            m_groundY = GetWorld()->GetPlacementHeight(&m_pos);
             m_pos.y = m_groundY;
         }
         // BUG-FIELD-009: delete trail records before clearing the list.
@@ -1000,7 +1001,8 @@ void CPartyPlayer::Message(CActor* sender, int msg, int a, int b, int c)
         }
         else
         {
-            m_groundY = GetWorld()->GetGroundHeight(&m_pos);
+            // BUG-FIELD-004: place on the highest surface within a jump of the terrain.
+            m_groundY = GetWorld()->GetPlacementHeight(&m_pos);
             m_pos.y = m_groundY;
         }
         if (m_follower)

@@ -176,7 +176,7 @@ Catalog of bugs in the Arcturus game and launcher source, with their status. **F
 | BUG-FIELD-001 | the player turns faster one way than the other | Fixed |
 | BUG-FIELD-002 | followers pick the wrong head-turn frame | Fixed |
 | BUG-FIELD-003 | a party reorder during a `moveto` fade overwrites the arrival position | Fixed |
-| BUG-FIELD-004 | placed actors are never lifted onto models above them (party members stuck in the ground) | Open. Requires changing actor ground/model height placement across field maps; needs playtesting. |
+| BUG-FIELD-004 | placed actors are never lifted onto models above them (party members stuck in the ground) | Fixed |
 | BUG-FIELD-005 | a zone push-back can be jumped over or cancelled by a party reorder | Open. Requires reworking field zone push-back and party-reorder interaction; deferred. |
 | BUG-FIELD-006 | script labels are found by substring, so some map objects run another object's handler | Open. Switching label lookup from substring to exact match risks breaking shipped scripts that rely on partial names. |
 | BUG-FIELD-007 | a click on the compass ring always plays the click sound | Fixed |

@@ -313,7 +313,8 @@ void CArcturusActor::Message(CActor* sender, int msg, int a, int b, int c)
         if (c != -1) {
             m_pos.y = (float)c;
         } else {
-            m_groundY = context->GetGroundHeight(&m_pos);
+            // BUG-FIELD-004: place on the highest surface within a jump of the terrain.
+            m_groundY = context->GetPlacementHeight(&m_pos);
             m_pos.y = m_groundY;
         }
         break;

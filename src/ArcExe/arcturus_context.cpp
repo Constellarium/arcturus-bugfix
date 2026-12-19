@@ -672,8 +672,14 @@ void CArcturusContext::SpawnParty()
     num->m_resName = tmp;
     GetResMgr()->Lock(GetResMgr()->Get(spr.c_str()));
     GetResMgr()->Lock(GetResMgr()->Get(tmp.c_str()));
-    if (g_partyY == -1.0f)
-        g_partyY = m_attr->GetHeight(g_partyX, g_partyZ);
+    // BUG-FIELD-004: a party placed on the ground counts models too, and
+    // each follower gets its own ground below.
+    bool onGround = (g_partyY == -1.0f);
+    if (onGround)
+    {
+        CVector spot(g_partyX, 0, g_partyZ);
+        g_partyY = GetPlacementHeight(&spot);
+    }
 
     CArcturusView* view = (CArcturusView*)g_gameFrame->GetView();
     num->m_pos.Set(g_partyX, g_partyY, g_partyZ);
@@ -708,6 +714,8 @@ void CArcturusContext::SpawnParty()
         follower->m_pos.x = m_focus->m_pos.x - sin(DegToRad(m_focus->m_rot.y)) * 2.8f * i;
         follower->m_pos.y = m_focus->m_pos.y;
         follower->m_pos.z = m_focus->m_pos.z + cos(DegToRad(m_focus->m_rot.y)) * 2.8f * i;
+        if (onGround)
+            follower->m_pos.y = GetPlacementHeight(&follower->m_pos);
         follower->m_rot = m_focus->m_rot;
         follower->m_targetFacing = g_arrivalFacing;
         follower->m_facing = g_arrivalFacing;
