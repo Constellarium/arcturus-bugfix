@@ -988,10 +988,9 @@ bool CBattleSkill::Update()
             return false;
         break;
     case 0x8B:
-        if (m_tick == 0)
+        // BUG-BATTLE-027: Death Penalty fired on every frame (0..1000), killing its target repeatedly.
+        if (m_tick == 0) {
             target->SpawnEffect(0xD3);
-        // BUG-BATTLE-027: Death Penalty hits again on every frame after tick 20.
-        if (m_tick == 20) {
             m_pos = src->m_pos;
             float dist = target->Distance2d(src->m_pos.x, src->m_pos.z);
             if (radius >= dist) {
