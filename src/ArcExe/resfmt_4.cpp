@@ -228,8 +228,7 @@ bool C3dModelRes::Load(const char* name)
             for (int k = 0; k < pNode->m_mesh->m_numFaces; k++) {
                 CFace11 face;
                 mbuf.Read(&face, 0x14);
-                // Bug: only the seven index words are copied; the
-                // two-sided flag keeps whatever the allocator left there.
+                // BUG-RES-005: CFace::operator= now copies pad and twoSided too.
                 pNode->m_mesh->m_faces[k] = face;
                 pNode->m_mesh->m_faces[k].smoothGroup = 0;
             }

@@ -47,9 +47,7 @@ struct CFace11
 // One face, 24 bytes.
 struct CFace
 {
-    // Take a 1.1 face. It copies the seven index words and nothing else,
-    // so the padding and twoSided keep whatever was in memory
-    // (bug; the loader clears smoothGroup itself).
+    // BUG-RES-005: copy pad and twoSided from the RSM 1.1 face as well.
     CFace& operator=(const CFace11& f)
     {
         vertex[0] = f.vertex[0];
@@ -59,6 +57,8 @@ struct CFace
         texVertex[1] = f.texVertex[1];
         texVertex[2] = f.texVertex[2];
         texture = f.texture;
+        pad = f.pad;
+        twoSided = f.twoSided;
         return *this;
     }
 

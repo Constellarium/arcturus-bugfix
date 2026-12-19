@@ -283,7 +283,7 @@ Catalog of bugs in the Arcturus game and launcher source, with their status. **F
 | BUG-RES-002 | ground textures go into a fixed global table without bounds checks | Fixed |
 | BUG-RES-003 | smooth model lighting overflows two 1000-entry static tables | Fixed |
 | BUG-RES-004 | a model node whose parent or root is missing crashes the loader | Fixed |
-| BUG-RES-005 | RSM 1.1 faces lose their two-sided flag | Open. RSM 1.1 two-sided face flag fix needs verification against shipped RSM 1.1 models; deferred. |
+| BUG-RES-005 | RSM 1.1 faces lose their two-sided flag | Fixed |
 | BUG-RES-006 | RSM smooth lighting has no bound on its 3000-entry tables | Fixed |
 | BUG-RES-007 | RSM node-matrix identity test truncates to an integer | Fixed |
 | BUG-RES-008 | rotation keys drop the RSM node scale | Fixed |
@@ -305,7 +305,7 @@ Catalog of bugs in the Arcturus game and launcher source, with their status. **F
 | BUG-RES-024 | each RLE row is built in a 2048-byte stack buffer without a bound check | Fixed |
 | BUG-RES-025 | an unknown green mask leaves the pixel colour uninitialised | Fixed |
 | BUG-RES-026 | the alpha buffer is sized from the alpha picture but filled with the colour picture's size | Fixed |
-| BUG-RES-027 | 24-bit pictures whose width is not a multiple of 4 are read skewed | Open. 24-bit bitmap row-stride padding fix needs asset verification; deferred. |
+| BUG-RES-027 | 24-bit pictures whose width is not a multiple of 4 are read skewed | Fixed |
 | BUG-RES-028 | 565 conversion drops the lowest green bit | Fixed |
 | BUG-RES-029 | a corrupt RSX node leaks memory | Fixed |
 | BUG-RES-030 | the RSX loader never checks the magic or the version | Fixed |

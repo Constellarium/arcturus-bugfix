@@ -92,17 +92,18 @@ bool CBitmapRes::Load(const char* name)
     m_height = info.bmiHeader.biHeight;
 
     // The rows of a .bmp are stored bottom-up, each padded to 4 bytes.
-    // Bug: a 24-bit row is read as m_width * 3 bytes, not with
-    // the file's row stride.
+    // BUG-RES-027: read each 24-bit row using the file's 4-byte-aligned row stride instead of m_width * 3.
     if (info.bmiHeader.biBitCount != 8)
     {
+        int rowBytes = info.bmiHeader.biWidth * 3;
+        int fileStride = (rowBytes + 3) & ~3;
         rgb = new BYTE[m_width * m_height * 3];
         packed = new WORD[m_width * m_height];
-        memory.Seek(bf.bfOffBits, 0);
         for (y = m_height - 1; y >= 0; y--)
         {
             memset(rgb + y * m_width * 3, 0, m_width * 3);
-            memory.Read(rgb + y * m_width * 3, m_width * 3);
+            memory.Seek(bf.bfOffBits + (m_height - 1 - y) * fileStride, 0);
+            memory.Read(rgb + y * m_width * 3, rowBytes);
         }
     }
     else
