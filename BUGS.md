@@ -286,7 +286,7 @@ Catalog of bugs in the Arcturus game and launcher source, with their status. **F
 | BUG-RES-005 | RSM 1.1 faces lose their two-sided flag | Open. RSM 1.1 two-sided face flag fix needs verification against shipped RSM 1.1 models; deferred. |
 | BUG-RES-006 | RSM smooth lighting has no bound on its 3000-entry tables | Fixed |
 | BUG-RES-007 | RSM node-matrix identity test truncates to an integer | Fixed |
-| BUG-RES-008 | rotation keys drop the RSM node scale | Open. RSM rotation-key scale preservation needs animation verification on shipped models; deferred. |
+| BUG-RES-008 | rotation keys drop the RSM node scale | Fixed |
 | BUG-RES-009 | a book whose file is missing is read anyway | Fixed |
 | BUG-RES-010 | files opened for writing are never closed | Fixed |
 | BUG-RES-011 | a frame before the first key reads the element before the key array | Fixed |

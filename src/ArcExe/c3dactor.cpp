@@ -412,7 +412,11 @@ void C3dInstance::Draw(CRC* rc, const CMatrix& parent, int mirrored)
 
 void C3dInstance::SetPose(int frame)
 {
-    m_rotKeys.Evaluate(frame, &m_rot);
+    // BUG-RES-008: rotation keys overwrite m_rot without re-applying the node's scale.
+    if (!m_rotKeys.empty() && frame < m_rotKeys.back().frame) {
+        m_rotKeys.Evaluate(frame, &m_rot);
+        m_rot.Scale(m_scale);
+    }
     m_local.Multiply(m_rot, m_translate);
     std::list<C3dInstance*>::iterator it = m_children.begin();
     while (it != m_children.end()) {
