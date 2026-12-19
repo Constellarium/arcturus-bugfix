@@ -97,6 +97,8 @@ public:
     float GetGroundHeight(const CVector* pos);
     // BUG-FIELD-004: ground for placing an actor, counting model tops up to a jump above the terrain.
     float GetPlacementHeight(const CVector* pos);
+    // BUG-BATTLE-046: ground height near a reference elevation (finds bridge decks without snapping up onto tall props).
+    float GetGroundHeightNear(float x, float z, float refY);
     // delete one actor and take it off the actor list.
     void  RemoveActor(CActor* actor);
 
@@ -177,7 +179,9 @@ public:
     void SetupEnemy(CBattleEnemy* actor, MonsterTypeInfo* info, int k);
     // SetupEnemy, then name E(k) from the set and place enemy
     // k on a free cell near its start point (set position k + 4).
-    void PlaceEnemy(CBattleEnemy* actor, MonsterTypeInfo* info, CArcturusScriptTables* set, int k);
+    // BUG-BATTLE-046: find a walkable, model-free battle spot near refY.
+    bool FindBattleSpot(float* px, float* pz, float* py, float refX, float refY, float refZ, bool checkHeight);
+    void PlaceEnemy(CBattleEnemy* actor, MonsterTypeInfo* info, CArcturusScriptTables* set, int k, float refX, float refY, float refZ);
     void TestZones();                   // 00480991: the trigger zones
     // The leader's interaction tests. The
     // first other actor near the point 8 units in front of `actor`.

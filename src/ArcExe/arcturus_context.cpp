@@ -1069,29 +1069,85 @@ void CArcturusContext::SetupEnemy(CBattleEnemy* actor, MonsterTypeInfo* info, in
     enemy->ChangeState(0x272F);
 }
 
-void CArcturusContext::PlaceEnemy(CBattleEnemy* actor, MonsterTypeInfo* info, CArcturusScriptTables* set, int k)
+// BUG-BATTLE-046: validate a battle placement against the walk grid, 3D model boxes,
+// and (for random/field battles) the fight's reference elevation.
+bool CArcturusContext::FindBattleSpot(float* px, float* pz, float* py, float refX, float refY, float refZ, bool checkHeight)
+{
+    float tx = *px;
+    float tz = *pz;
+    if (m_attr->GetCellType(tx, tz) != 1)
+    {
+        CVector probe(tx, refY, tz);
+        float ty = checkHeight ? GetGroundHeightNear(tx, tz, refY) : GetPlacementHeight(&probe);
+        if ((!checkHeight || (float)fabs(ty - refY) <= 10.0f) && TestPoint(CVector(tx, ty - 1.0f, tz)) == 0)
+        {
+            *py = ty;
+            return true;
+        }
+    }
+
+    for (int step = 9; step >= 1; step--)
+    {
+        float t = step / 10.0f;
+        float cx = refX + (tx - refX) * t;
+        float cz = refZ + (tz - refZ) * t;
+        if (m_attr->GetCellType(cx, cz) == 1)
+            continue;
+        CVector probe(cx, refY, cz);
+        float cy = checkHeight ? GetGroundHeightNear(cx, cz, refY) : GetPlacementHeight(&probe);
+        if ((!checkHeight || (float)fabs(cy - refY) <= 10.0f) && TestPoint(CVector(cx, cy - 1.0f, cz)) == 0)
+        {
+            *px = cx;
+            *pz = cz;
+            *py = cy;
+            return true;
+        }
+    }
+
+    static const float kRadii[3] = { 6.0f, 12.0f, 18.0f };
+    for (int r = 0; r < 3; r++)
+    {
+        for (int k = 0; k < 8; k++)
+        {
+            float ang = k * 0.785398f;
+            float cx = refX + (float)cos(ang) * kRadii[r];
+            float cz = refZ + (float)sin(ang) * kRadii[r];
+            if (m_attr->GetCellType(cx, cz) == 1)
+                continue;
+            CVector probe(cx, refY, cz);
+            float cy = checkHeight ? GetGroundHeightNear(cx, cz, refY) : GetPlacementHeight(&probe);
+            if ((!checkHeight || (float)fabs(cy - refY) <= 10.0f) && TestPoint(CVector(cx, cy - 1.0f, cz)) == 0)
+            {
+                *px = cx;
+                *pz = cz;
+                *py = cy;
+                return true;
+            }
+        }
+    }
+
+    *px = refX;
+    *pz = refZ;
+    *py = refY;
+    return false;
+}
+
+void CArcturusContext::PlaceEnemy(CBattleEnemy* actor, MonsterTypeInfo* info, CArcturusScriptTables* set, int k, float refX, float refY, float refZ)
 {
     SetupEnemy(actor, info, k);
     actor->m_data->m_name = set->m_enemyName[k].c_str();
     actor->m_data->m_type = info->name;
     g_session.ShowEnemyStatus(actor->m_data, 0);
     actor->m_name = info->name;
-    int tries = 0;
-    while (m_attr->GetCellType(set->m_positions[k + 4].x, set->m_positions[k + 4].z) == 1)
-    {
-        if (tries >= 20)
-        {
-            ShowError("Adjust Fail");
-            break;
-        }
-        if (tries % 2 == 0)
-            set->m_positions[k + 4].x += (g_gameFrame->m_game.m_centerX > set->m_positions[k + 4].x ? 1 : -1) * 10;
-        else
-            set->m_positions[k + 4].z += (g_gameFrame->m_game.m_centerZ > set->m_positions[k + 4].z ? 1 : -1) * 10;
-        tries++;
-    }
-    actor->m_groundY = m_attr->GetHeight(set->m_positions[k + 4].x, set->m_positions[k + 4].z);
-    actor->m_pos.Set(set->m_positions[k + 4].x, actor->m_groundY, set->m_positions[k + 4].z);
+    // BUG-BATTLE-046: validate enemy spawn against both walk grid and 3D model boxes at the battle's elevation.
+    float px = set->m_positions[k + 4].x;
+    float pz = set->m_positions[k + 4].z;
+    float py = refY;
+    FindBattleSpot(&px, &pz, &py, refX, refY, refZ, set->m_battleType != 1);
+    set->m_positions[k + 4].x = px;
+    set->m_positions[k + 4].z = pz;
+    actor->m_groundY = py;
+    actor->m_pos.Set(px, py, pz);
     actor->FaceTo(set->m_positions[0].x, set->m_positions[0].z);
 }
 
@@ -1171,6 +1227,26 @@ void CArcturusContext::StartBattle(int kind, CArcturusScriptTables* t, float x, 
         t->m_positions[9].Set(m_focus->m_pos.x, 0, m_focus->m_pos.z - hd);
     }
 
+    // BUG-BATTLE-046: determine the battle's reference elevation (preserving bridge deck heights).
+    float refX = x;
+    float refZ = z;
+    CVector refProbe(x, 0.0f, z);
+    float refY = GetPlacementHeight(&refProbe);
+    if (t->m_battleType == 2 && m_focus != NULL)
+    {
+        refX = m_focus->m_pos.x;
+        refZ = m_focus->m_pos.z;
+        refY = m_focus->m_pos.y;
+    }
+    else if (!m_party.empty())
+    {
+        CPlayer* leader = m_party.front();
+        float ddx = leader->m_pos.x - x;
+        float ddz = leader->m_pos.z - z;
+        if (ddx * ddx + ddz * ddz < 2500.0f)
+            refY = leader->m_pos.y;
+    }
+
     for (i = 0; i < 6; i++)
     {
         g_session.m_enemies[i].m_battleObj = NULL;
@@ -1185,7 +1261,7 @@ void CArcturusContext::StartBattle(int kind, CArcturusScriptTables* t, float x, 
         if (g_session.m_monsterDiary[index] < 2)
             g_session.SetDiaryMonster(index, 2);
         CBattleEnemy* actor = (CBattleEnemy*)GetNameMap()->CreateActor(t->m_enemyModel[i]);
-        PlaceEnemy(actor, num, t, i);
+        PlaceEnemy(actor, num, t, i, refX, refY, refZ);
         m_battle.push_back(actor);
         m_foes.push_back(actor);
     }
@@ -1201,7 +1277,7 @@ void CArcturusContext::StartBattle(int kind, CArcturusScriptTables* t, float x, 
         {
             CBattleEnemy* actor = (CBattleEnemy*)GetNameMap()->CreateActor(t->m_randomEnemy[j]);
             MonsterTypeInfo info = g_monsterTable.GetMonsterTypeInfo(g_monsterTable.Find(t->m_randomEnemy[j].c_str()));
-            PlaceEnemy(actor, &info, t, i);
+            PlaceEnemy(actor, &info, t, i, refX, refY, refZ);
             actor->m_data->m_name = "__NoName";
             m_battle.push_back(actor);
             m_foes.push_back(actor);
@@ -1257,10 +1333,14 @@ void CArcturusContext::StartBattle(int kind, CArcturusScriptTables* t, float x, 
             t->m_positions[i].z += (g_gameFrame->m_game.m_centerZ > t->m_positions[i].z ? 1 : -1) * 10;
         }
 #else
-        if (m_attr->GetCellType(t->m_positions[i].x, t->m_positions[i].z) == 1)
+        // BUG-BATTLE-046: validate party landing spot against walk grid, 3D model boxes, and battle elevation.
         {
-            t->m_positions[i].x = x;
-            t->m_positions[i].z = z;
+            float px = t->m_positions[i].x;
+            float pz = t->m_positions[i].z;
+            float py = refY;
+            FindBattleSpot(&px, &pz, &py, refX, refY, refZ, t->m_battleType != 1);
+            t->m_positions[i].x = px;
+            t->m_positions[i].z = pz;
         }
 #endif
         actor->m_charId = no;
@@ -1280,7 +1360,8 @@ void CArcturusContext::StartBattle(int kind, CArcturusScriptTables* t, float x, 
             {
                 if (((CArcturusActor*)*it)->m_name == actor->m_char->m_engName)
                 {
-                    actor->m_groundY = m_attr->GetHeight(((CArcturusActor*)*it)->m_pos.x, ((CArcturusActor*)*it)->m_pos.z);
+                    // BUG-BATTLE-046: preserve the actor's surface height (e.g. on a bridge) instead of dropping to terrain.
+                    actor->m_groundY = ((CArcturusActor*)*it)->m_pos.y;
                     actor->m_pos.Set(((CArcturusActor*)*it)->m_pos.x, actor->m_groundY, ((CArcturusActor*)*it)->m_pos.z);
                     found = 1;
                     break;
@@ -1295,7 +1376,8 @@ void CArcturusContext::StartBattle(int kind, CArcturusScriptTables* t, float x, 
             {
                 if ((*it)->m_name == actor->m_char->m_engName)
                 {
-                    actor->m_groundY = m_attr->GetHeight((*it)->m_pos.x, (*it)->m_pos.z);
+                    // BUG-BATTLE-046: preserve the party member's surface height (e.g. on a bridge) instead of dropping to terrain.
+                    actor->m_groundY = (*it)->m_pos.y;
                     actor->m_pos.Set((*it)->m_pos.x, actor->m_groundY, (*it)->m_pos.z);
                     found = 1;
                     break;
@@ -1305,7 +1387,7 @@ void CArcturusContext::StartBattle(int kind, CArcturusScriptTables* t, float x, 
         }
         if (!found)
         {
-            actor->m_groundY = m_attr->GetHeight(actor->m_destX, actor->m_destZ);
+            actor->m_groundY = GetGroundHeightNear(actor->m_destX, actor->m_destZ, refY);
             actor->m_pos.Set(actor->m_destX, actor->m_groundY, actor->m_destZ);
         }
         if (actor->m_char->m_status & 0x80)

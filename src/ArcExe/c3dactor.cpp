@@ -745,7 +745,8 @@ void C3dActor::PushOut(CVector* p)
     CVector local;
     local.Transform(*p, m_inverse);
     std::list<CBoundBox*>::iterator node = m_boxes.begin();
-    int dx, dy, dz;
+    // BUG-BATTLE-045: use floating-point distances so face selection near box corners does not truncate to int.
+    float dx, dz;
     while (node != m_boxes.end()) {
         CBoundBox* b = *node;
         CVector old = *p;
@@ -764,11 +765,10 @@ void C3dActor::PushOut(CVector* p)
         if (rel.z > b->m_size.z)
             goto next;
         if (b->m_flag) {
-            dy = abs((int)b->m_size.y) - abs((int)rel.y);
             rel.y = -b->m_size.y - 0.5f;
         } else {
-            dx = abs((int)b->m_size.x) - abs((int)rel.x);
-            dz = abs((int)b->m_size.z) - abs((int)rel.z);
+            dx = (float)fabs(b->m_size.x) - (float)fabs(rel.x);
+            dz = (float)fabs(b->m_size.z) - (float)fabs(rel.z);
             if (dx < dz) {
                 if (rel.x < 0)
                     rel.x = -b->m_size.x - 0.5f;

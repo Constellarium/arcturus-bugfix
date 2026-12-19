@@ -108,22 +108,29 @@ int C3dContext::IsSolid(CVector p)
     return 0;
 }
 
-// Push *p out of the first actor box it is inside.
+// BUG-BATTLE-045: iterate push-out across overlapping boxes and neighbouring models.
 void C3dContext::PushOutOfModel(CVector* p)
 {
-    std::list<C3dActor*>* bucket = m_quadRoot.Find(p->x, p->z, 0);
-    if (bucket == NULL)
-        return;
-    std::list<C3dActor*>::iterator iter = bucket->begin();
-    while (iter != bucket->end())
+    for (int pass = 0; pass < 4; pass++)
     {
-        C3dActor* actor = *iter;
-        if (actor->m_boxes.size() && actor->m_blockType == 0 && actor->Contains(*p))
-        {
-            actor->PushOut(p);
+        std::list<C3dActor*>* bucket = m_quadRoot.Find(p->x, p->z, 0);
+        if (bucket == NULL)
             return;
+        bool pushed = false;
+        std::list<C3dActor*>::iterator iter = bucket->begin();
+        while (iter != bucket->end())
+        {
+            C3dActor* actor = *iter;
+            if (actor->m_boxes.size() && actor->m_blockType == 0 && actor->Contains(*p))
+            {
+                actor->PushOut(p);
+                pushed = true;
+                break;
+            }
+            iter++;
         }
-        iter++;
+        if (!pushed)
+            return;
     }
 }
 
@@ -260,6 +267,27 @@ float C3dContext::GetPlacementHeight(const CVector* pos)
     probe.y = height - 19.5f;   // peak of a jump (-3 speed, 0.25 gravity)
 
     std::list<C3dActor*>* bucket = m_quadRoot.Find(pos->x, pos->z, 0);
+    if (bucket == NULL)
+        return height;
+    std::list<C3dActor*>::iterator iter = bucket->begin();
+    while (iter != bucket->end())
+    {
+        C3dActor* actor = *iter;
+        if (actor->m_boxes.size() && actor->m_blockType == 0)
+            actor->RaiseHeight(&probe, &height);
+        iter++;
+    }
+    return height;
+}
+
+// BUG-BATTLE-046: probe from just above refY so surfaces near the battle's elevation
+// (such as a bridge deck) are found without snapping up onto taller isolated props.
+float C3dContext::GetGroundHeightNear(float x, float z, float refY)
+{
+    float height = m_attr->GetHeight(x, z);
+    CVector probe(x, refY - 3.0f, z);
+
+    std::list<C3dActor*>* bucket = m_quadRoot.Find(x, z, 0);
     if (bucket == NULL)
         return height;
     std::list<C3dActor*>::iterator iter = bucket->begin();

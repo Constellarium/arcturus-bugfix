@@ -212,7 +212,8 @@ bool CBattlePlayer::Update()
         if (m_inAir) {
             m_pos.y += m_vel.y;
             m_vel.y += 0.2f * gravity;
-            if (context->IsSolid(m_pos)) {
+            // BUG-BATTLE-046: only land while descending so jumping under a bridge does not clip its underside.
+            if (m_vel.y >= 0.0f && context->IsSolid(m_pos)) {
                 m_inAir = 0;
                 SpawnEffect(0x3F1);
                 m_pos.y = m_groundY;
@@ -473,21 +474,43 @@ int CBattlePlayer::StateStep(int state)
             ChangeState(10000);
         break;
     case 0x272E:
-        if (m_inAir) {
-            if (Distance2d(m_destX, m_destZ) >= abs((int)m_jumpDist))
-                Walk(m_jumpDist >= 0.0f ? m_jumpDist : -m_jumpDist);
-            if (m_vel.y < -1.0f)
-                m_frame = 0;
-            else if (m_vel.y > 0.3f)
-                m_frame = 2;
-            else
-                m_frame = 1;
-        } else {
-            if (Distance2d(m_destX, m_destZ) >= abs((int)m_jumpDist))
-                Walk(m_jumpDist >= 0.0f ? m_jumpDist : -m_jumpDist);
+        {
+            // BUG-BATTLE-046: compare against float jumpDist so leaps under 64 units do not overshoot their validated destination.
+            float step = m_jumpDist >= 0.0f ? m_jumpDist : -m_jumpDist;
+            float rem = Distance2d(m_destX, m_destZ);
+            if (step > 0.0f && rem > 0.05f)
+                Walk(rem < step ? rem : step);
+            if (m_inAir) {
+                if (m_vel.y < -1.0f)
+                    m_frame = 0;
+                else if (m_vel.y > 0.3f)
+                    m_frame = 2;
+                else
+                    m_frame = 1;
+            }
         }
         m_hitImmuneTicks = 2;
         if (!m_inAir && m_tick > kPlayer64) {
+            // BUG-BATTLE-046: ensure the landing spot is clear before normal collision resumes.
+            C3dContext* context = (C3dContext*)g_gameFrame->GetContext();
+            CVector probe(m_pos.x, m_pos.y - 1.0f, m_pos.z);
+            if (context->TestPoint(probe) != 0) {
+                float gy = context->GetGroundHeightNear(m_destX, m_destZ, m_pos.y);
+                if (context->TestPoint(CVector(m_destX, gy - 1.0f, m_destZ)) == 0) {
+                    m_pos.Set(m_destX, gy, m_destZ);
+                    m_groundY = gy;
+                } else {
+                    context->PushOutOfModel(&probe);
+                    if (context->TestPoint(probe) == 3)
+                        context->SlideOutOfCell(&probe);
+                    if (context->TestPoint(probe) == 0) {
+                        m_pos.x = probe.x;
+                        m_pos.z = probe.z;
+                        m_groundY = context->GetGroundHeightNear(m_pos.x, m_pos.z, m_pos.y);
+                        m_pos.y = m_groundY;
+                    }
+                }
+            }
             // landed: the camera stops following the leap
             ((CArcturusView*)GetFrame()->GetView())->m_follow = NULL;
             ChangeState(10000);

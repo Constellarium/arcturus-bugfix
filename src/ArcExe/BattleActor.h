@@ -127,6 +127,10 @@ public:
     int           m_blockMagic;     // +0x1C8
     int           m_hitKind;        // +0x1CC set by slot 19: 0 normal, 1 "not", 2 far (004ABF06)
     float         m_gravity;        // +0x1D0 gravity scale for Fall, 1.0 after every state change
+    // BUG-BATTLE-045: obstacle-skirting state for battle movement.
+    int           m_skirtDir;
+    int           m_skirtTicks;
+    int           m_clearTicks;
 };
 
 struct CCharRecord;

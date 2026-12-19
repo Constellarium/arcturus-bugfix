@@ -239,8 +239,8 @@ Catalog of bugs in the Arcturus game and launcher source, with their status. **F
 | BUG-BATTLE-042 | releasing the party's hold tests a constant instead of the hold state | Fixed |
 | BUG-BATTLE-043 | Celine's dash 0x2766 ends in the lift 0x2754, so her finisher 0x2767 never runs | Fixed |
 | BUG-BATTLE-044 | `MagicDamage` reads a party flag for enemy targets | Fixed |
-| BUG-BATTLE-045 | fighters get stuck on multi-box models and blocked tiles during battle movement | Open. Battle movement walks in a straight line and `PushOutOfModel` only pushes out of the first box it hits before re-testing; on multi-box or angled props (such as the overturned car in `eden_city01`) or when trapped inside an obstacle, every step snaps back to the previous position. |
-| BUG-BATTLE-046 | the battle-start leap bypasses walk-grid and model collision, trapping fighters on podiums or bridges | Open. State `0x272E` skips `Integrate()` and only checks `IsSolid` (ignoring the walk grid), so leaping party members can land on unwalkable cells, isolated structures (such as the podiums in `elhive_inter0`), or above/below bridges (such as `2_dome_field01`–`03`) and get boxed in once normal collision resumes. |
+| BUG-BATTLE-045 | fighters get stuck on multi-box models and blocked tiles during battle movement | Fixed |
+| BUG-BATTLE-046 | the battle-start leap bypasses walk-grid and model collision, trapping fighters on podiums or bridges | Fixed |
 | BUG-BEV-001 | `warp` reads its coordinates from the wrong words | Fixed |
 | BUG-BEV-002 | `sysex quake` word counts are off by one | Fixed |
 | BUG-BEV-003 | `sysex crowd` reads a fixed-slot time from a missing word | Fixed |

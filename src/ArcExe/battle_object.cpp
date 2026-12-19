@@ -663,6 +663,10 @@ CBattleActor::CBattleActor()
     m_illusion = 0;
     m_hitKind = 0;
     m_gravity = 1.0f;
+    // BUG-BATTLE-045: initialise obstacle-skirting state.
+    m_skirtDir = 0;
+    m_skirtTicks = 0;
+    m_clearTicks = 0;
 }
 
 CBattleActor::~CBattleActor()
@@ -806,6 +810,11 @@ void CBattleActor::Integrate()
 {
     CVector oldPos = m_pos;
     C3dContext* context = (C3dContext*)g_gameFrame->GetContext();
+    float cx = GetFrame()->m_game.m_centerX;
+    float cz = GetFrame()->m_game.m_centerZ;
+    float half = GetFrame()->m_game.m_fieldSize / 2.0f;
+    float stepLen = (float)sqrt(m_vel.x * m_vel.x + m_vel.z * m_vel.z);
+    bool walking = (!m_inAir && !m_inHitReaction && m_state != 0x2731 && stepLen > 0.001f);
 
     m_pos.x += m_vel.x;
     m_pos.z += m_vel.z;
@@ -813,50 +822,146 @@ void CBattleActor::Integrate()
     CVector checkPos;
     CVector start;
     checkPos = m_pos;
-    if (m_inAir)
-        checkPos.y -= 0.5f;
-    else
-        checkPos.y -= 1.0f;
+    float yOff = m_inAir ? 0.5f : 1.0f;
+    checkPos.y -= yOff;
     start = checkPos;
     m_bounced = 0;
-    switch (context->TestPoint(checkPos)) {
-    case 1:
+
+    int hit = context->TestPoint(checkPos);
+    if (hit == 1) {
         m_pos.y = context->m_attr->GetHeight(m_pos.x, m_pos.z);
-        break;
-    case 2:
-        context->PushOutOfModel(&checkPos);
-        if (context->TestPoint(checkPos)) {
-            m_pos = oldPos;
-            m_blocked = 1;
-        } else {
+    } else if (hit == 2 || hit == 3) {
+        // BUG-BATTLE-045: resolve combined model/cell collisions across multiple passes,
+        // and steer around obstacles when straight-line walking is blocked.
+        int res = hit;
+        for (int pass = 0; pass < 4 && (res == 2 || res == 3); pass++) {
+            if (res == 2)
+                context->PushOutOfModel(&checkPos);
+            else
+                context->SlideOutOfCell(&checkPos);
+            res = context->TestPoint(checkPos);
+        }
+
+        bool pushedOk = (res == 0 || res == 1);
+        if (pushedOk && res == 1) {
+            float gy = context->m_attr->GetHeight(checkPos.x, checkPos.z);
+            checkPos.y = gy - yOff;
+            if (context->TestPoint(checkPos) != 0)
+                pushedOk = false;
+        }
+
+        bool usefulProgress = false;
+        if (pushedOk) {
+            float pdx = checkPos.x - oldPos.x;
+            float pdz = checkPos.z - oldPos.z;
+            if (walking) {
+                float fwd = (pdx * m_vel.x + pdz * m_vel.z) / stepLen;
+                usefulProgress = (fwd > stepLen * 0.25f);
+            } else {
+                usefulProgress = true;
+            }
+        }
+
+        bool skirted = false;
+        if (walking && (!pushedOk || !usefulProgress)) {
+            static const float kSkirtAngles[4] = { 0.785398f, 1.308997f, 1.658063f, 2.094395f };
+            float nx = m_vel.x / stepLen;
+            float nz = m_vel.z / stepLen;
+
+            if (m_skirtDir == 0) {
+                int rightScore = 0;
+                int leftScore = 0;
+                for (int s = 0; s < 2; s++) {
+                    float ca = (float)cos(kSkirtAngles[s]);
+                    float sa = (float)sin(kSkirtAngles[s]);
+                    for (int d = 1; d <= 2; d++) {
+                        float dist = d * 6.0f;
+                        CVector rp(oldPos.x + (nx * ca - nz * sa) * dist, oldPos.y - yOff, oldPos.z + (nx * sa + nz * ca) * dist);
+                        CVector lp(oldPos.x + (nx * ca + nz * sa) * dist, oldPos.y - yOff, oldPos.z + (-nx * sa + nz * ca) * dist);
+                        if (context->TestPoint(rp) == 0)
+                            rightScore++;
+                        if (context->TestPoint(lp) == 0)
+                            leftScore++;
+                    }
+                }
+                if (rightScore > leftScore)
+                    m_skirtDir = 1;
+                else if (leftScore > rightScore)
+                    m_skirtDir = -1;
+                else
+                    m_skirtDir = (m_slot & 1) ? -1 : 1;
+            }
+
+            for (int sideTry = 0; sideTry < 2 && !skirted; sideTry++) {
+                int dir = (sideTry == 0) ? m_skirtDir : -m_skirtDir;
+                for (int a = 0; a < 4; a++) {
+                    float ang = dir * kSkirtAngles[a];
+                    float ca = (float)cos(ang);
+                    float sa = (float)sin(ang);
+                    CVector cand(oldPos.x + (m_vel.x * ca - m_vel.z * sa), oldPos.y, oldPos.z + (m_vel.x * sa + m_vel.z * ca));
+                    if (cand.x < cx - half || cand.x > cx + half || cand.z < cz - half || cand.z > cz + half)
+                        continue;
+                    CVector candCheck(cand.x, cand.y - yOff, cand.z);
+                    int ch = context->TestPoint(candCheck);
+                    if (ch == 0 || ch == 1) {
+                        if (ch == 1)
+                            cand.y = context->m_attr->GetHeight(cand.x, cand.z);
+                        m_pos = cand;
+                        m_skirtDir = dir;
+                        m_skirtTicks++;
+                        m_clearTicks = 0;
+                        skirted = true;
+                        break;
+                    }
+                }
+            }
+        }
+
+        if (skirted) {
+            if (m_skirtTicks > 180)
+                m_bounced = 1;
+        } else if (pushedOk) {
             m_pos.x = checkPos.x;
             m_pos.y += checkPos.y - start.y;
             m_pos.z = checkPos.z;
-        }
-        m_knockSpeed = -m_knockSpeed;
-        m_bounced = 1;
-        break;
-    case 3:
-        context->SlideOutOfCell(&checkPos);
-        if (context->TestPoint(checkPos)) {
-            m_pos = oldPos;
-            m_blocked = 1;
+            m_knockSpeed = -m_knockSpeed;
+            m_bounced = 1;
         } else {
-            m_pos.x = checkPos.x;
-            m_pos.y += checkPos.y - start.y;
-            m_pos.z = checkPos.z;
+            // If oldPos itself is trapped inside an obstacle, escape to the nearest clear point at this elevation.
+            CVector oldCheck(oldPos.x, oldPos.y - yOff, oldPos.z);
+            int oldHit = context->TestPoint(oldCheck);
+            bool escaped = false;
+            if (oldHit == 2 || oldHit == 3) {
+                static const float kRadii[5] = { 2.0f, 4.0f, 8.0f, 12.0f, 16.0f };
+                for (int r = 0; r < 5 && !escaped; r++) {
+                    for (int k = 0; k < 8; k++) {
+                        float ang = k * 0.785398f;
+                        float ex = oldPos.x + (float)cos(ang) * kRadii[r];
+                        float ez = oldPos.z + (float)sin(ang) * kRadii[r];
+                        if (ex < cx - half || ex > cx + half || ez < cz - half || ez > cz + half)
+                            continue;
+                        if (context->m_attr->GetCellType(ex, ez) == 1)
+                            continue;
+                        float ey = context->GetGroundHeightNear(ex, ez, oldPos.y);
+                        if ((float)fabs(ey - oldPos.y) > 10.0f)
+                            continue;
+                        if (context->TestPoint(CVector(ex, ey - yOff, ez)) == 0) {
+                            m_pos.Set(ex, ey, ez);
+                            escaped = true;
+                            break;
+                        }
+                    }
+                }
+            }
+            if (!escaped) {
+                m_pos = oldPos;
+                m_blocked = 1;
+            }
+            m_knockSpeed = -m_knockSpeed;
+            m_bounced = 1;
         }
-        m_knockSpeed = -m_knockSpeed;
-        m_bounced = 1;
-        break;
-    default: {
+    } else {
         // Keep the fighter inside the square battle field.
-        float cx;
-        float cz;
-        float half;
-        cx = GetFrame()->m_game.m_centerX;
-        cz = GetFrame()->m_game.m_centerZ;
-        half = GetFrame()->m_game.m_fieldSize / 2.0f;
         if (m_pos.x < cx - half || m_pos.x > cx + half || m_pos.z < cz - half || m_pos.z > cz + half) {
             if (m_pos.x < cx - half)
                 m_pos.x = cx - half;
@@ -868,9 +973,18 @@ void CBattleActor::Integrate()
                 m_pos.z = cz + half;
             m_knockSpeed = -m_knockSpeed;
             m_bounced = 1;
+        } else if (walking) {
+            m_clearTicks++;
+            if (m_clearTicks > 8) {
+                m_skirtDir = 0;
+                m_skirtTicks = 0;
+            }
         }
-        break;
     }
+    if (!walking) {
+        m_skirtDir = 0;
+        m_skirtTicks = 0;
+        m_clearTicks = 0;
     }
     if (m_bounced)
         m_stuckTicks++;
