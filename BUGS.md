@@ -95,7 +95,7 @@ Catalog of bugs in the Arcturus game and launcher source, with their status. **F
 | BUG-GFX-016 | device set-up goes on with no device after most failures | Open. Requires restructuring graphics device initialization and error-exit paths. |
 | BUG-GFX-017 | run type 3 of the picture decoder blends against a stale background | Open. Needs verification of run-type-3 picture assets before changing decoder blending. |
 | BUG-GFX-018 | fog is set in W units without a projection matrix, so modern drivers draw none | Open. Requires adding a projection matrix or switching fog equations across the 3D renderer. |
-| BUG-GFX-019 | the cursor square uses cell (0, 0) as "no cell" | Open. Requires auditing all tile-cursor callers for a new sentinel value. |
+| BUG-GFX-019 | the cursor square uses cell (0, 0) as "no cell" | Fixed |
 | BUG-GFX-020 | the clipped bitmap path tests and clamps the wrong way | Open. Clipped bitmap blitter path needs testing against in-game clipped UI elements. |
 | BUG-GFX-021 | destroying a texture from the second list erases with the first list's iterator | Fixed |
 | BUG-GFX-022 | LoadTexture stores the file name in a leftover local | Fixed |

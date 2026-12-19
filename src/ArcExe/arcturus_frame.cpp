@@ -172,6 +172,9 @@ void CArcturusFrame::Begin()
 {
     m_cursorActor = 0;
     m_cursorModel = 0;
+    // BUG-GFX-019: initialise cursor cell to the -1 "no cursor" sentinel.
+    m_cursorX = -1;
+    m_cursorZ = -1;
     g_framesSkipped = 0;
     g_framesDrawn = 0;
     m_game.m_fadeTime = 0;
@@ -1789,8 +1792,9 @@ void CArcturusFrame::Message(CActor* sender, int msg, int a, int b, int c)
         m_game.m_lastTarget = NULL;
         m_game.m_turnMember = NULL;
         m_4C4 = 0;
-        m_cursorZ = 0;
-        m_cursorX = 0;
+        // BUG-GFX-019: reset cursor cell to the -1 "no cursor" sentinel.
+        m_cursorZ = -1;
+        m_cursorX = -1;
         m_4CC = 0;
         m_4C8 = 0;
         m_4D0 = 0;

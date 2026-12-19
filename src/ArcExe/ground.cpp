@@ -956,9 +956,8 @@ scanned:
                         t->next = NULL;
                     slot->m_queue = (CTriRecord*)t;
                 }
-                // Bug: (0, 0) is the callers' "no cursor" value (latent,
-                // since row and column 0 are never drawn).
-                if (cursorX == xx && cursorZ == zz) {
+                // BUG-GFX-019: use -1 as the "no cursor" sentinel instead of (0, 0).
+                if (cursorX >= 0 && cursorZ >= 0 && cursorX == xx && cursorZ == zz) {
                     CFlatTri* mark = new CFlatTri;
                     for (i = 0; i < 3; i++) {
                         mark->v[i].sx = res[i].sx;
@@ -1007,7 +1006,7 @@ scanned:
                     else
                         t->next = NULL;
                     slot->m_queue = (CTriRecord*)t;
-                    if (cursorX == xx && cursorZ == zz) {
+                    if (cursorX >= 0 && cursorZ >= 0 && cursorX == xx && cursorZ == zz) {
                         CFlatTri* mark = new CFlatTri;
                         for (i = 0; i < 3; i++) {
                             mark->v[i].sx = res[i + 1].sx;

@@ -1053,8 +1053,9 @@ void CArcturusFrame::GroundCursor(float* x, float* z)
     // C3dAttr::GetCellType; both branches end with the *x / *z stores.
     if (GetWorld()->m_attr->GetCellType(*x, *z) == 1)
     {
-        m_cursorX = 0;
-        m_cursorZ = 0;
+        // BUG-GFX-019: use -1 as the "no cursor" sentinel instead of (0, 0).
+        m_cursorX = -1;
+        m_cursorZ = -1;
     }
 #endif
 }

@@ -162,7 +162,7 @@ public:
     // Queue the visible ground tiles and the water surface for this
     // frame: the tops and walls go to their textures' face queues, the
     // water to CRC::m_blendTris, the tile at (cursorX, cursorZ) gets a
-    // highlight (bug) and, with a pick list, every top triangle
+    // highlight and, with a pick list, every top triangle
     // is added to it. waterSet picks the wate\waterNN files, waveAmp is
     // the wave height in percent (0: flat), margin widens the start area
     // by that many cells.

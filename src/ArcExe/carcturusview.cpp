@@ -368,14 +368,14 @@ void CArcturusView::Draw(CRC* rc)
     // The 2001 family draws the ground without a tile cursor, always
     // passing the "no cursor" pick (0, 0, 0).
     context->m_ground->Draw(rc, &m_view, m_cur.target.y, context->m_34,
-                            m_waterSet, m_waveWater, m_extendClip, 0, 0, 0);
+                            m_waterSet, m_waveWater, m_extendClip, 0, -1, -1);
 #else
     if (g_gameFrame->m_groundCursor)
     {
 #if defined(ARC_RELEASE_CHINA)
-        // China passes 0 for both, the "no cursor" value of C3dGround::Draw.
-        int px = 0;
-        int pz = 0;
+        // BUG-GFX-019: pass -1 for both as the "no cursor" sentinel.
+        int px = -1;
+        int pz = -1;
 #else
         int px = g_gameFrame->m_cursorX;
         int pz = g_gameFrame->m_cursorZ;
@@ -385,7 +385,7 @@ void CArcturusView::Draw(CRC* rc)
     }
     else
         context->m_ground->Draw(rc, &m_view, m_cur.target.y, context->m_34,
-                                m_waterSet, m_waveWater, m_extendClip, 0, 0, 0);
+                                m_waterSet, m_waveWater, m_extendClip, 0, -1, -1);
 
 #endif
 
@@ -438,7 +438,7 @@ void CArcturusView::DrawCutscene(CRC* rc)
     DrawVisible(rc, 0);
 
     context->m_ground->Draw(rc, &m_view, m_cur.target.y, context->m_34,
-                            m_waterSet, m_waveWater, m_extendClip, 0, 0, 0);
+                            m_waterSet, m_waveWater, m_extendClip, 0, -1, -1);
 
     rc->FlushPass0();
     rc->FlushPass1();
@@ -488,7 +488,7 @@ void CArcturusView::DrawPlain(CRC* rc)
     DrawVisible(rc, 0);
 
     context->m_ground->Draw(rc, &m_view, m_cur.target.y, context->m_34,
-                            m_waterSet, m_waveWater, m_extendClip, 0, 0, 0);
+                            m_waterSet, m_waveWater, m_extendClip, 0, -1, -1);
 
     rc->FlushPass0();
     rc->FlushPass1();
@@ -531,9 +531,9 @@ void CArcturusView::DrawBattle(CRC* rc)
     if (g_gameFrame->m_groundCursor)
     {
 #if defined(ARC_RELEASE_CHINA)
-        // China passes 0 for both, as in Draw.
-        int px = 0;
-        int pz = 0;
+        // BUG-GFX-019: pass -1 for both as the "no cursor" sentinel.
+        int px = -1;
+        int pz = -1;
 #else
         int px = g_gameFrame->m_cursorX;
         int pz = g_gameFrame->m_cursorZ;
@@ -543,7 +543,7 @@ void CArcturusView::DrawBattle(CRC* rc)
     }
     else
         context->m_ground->Draw(rc, &m_view, m_cur.target.y, context->m_34,
-                                m_waterSet, m_waveWater, m_extendClip, 0, 0, 0);
+                                m_waterSet, m_waveWater, m_extendClip, 0, -1, -1);
 
     rc->FlushPass0();
     rc->FlushPass1();
