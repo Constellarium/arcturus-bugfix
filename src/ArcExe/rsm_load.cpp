@@ -36,15 +36,8 @@ void CRotKey::Slerp(float t, const CRotKey* a, const CRotKey* b, int spin)
         flipped = false;
     }
 
-    // Bug: the threshold is 0.0, so two equal keys (dot = 1) take
-    // the slerp path below and divide 0 by sin(0) = 0.
-#if defined(ARC_RELEASE_CHINA)
-    // China compares with its own double 2033296148.0, read nowhere else,
-    // so it always takes the linear path and the bug cannot happen.
-    if (1.0 - dot < 2033296148.0)
-#else
-    if (1.0 - dot < 0.0)
-#endif
+    // BUG-RES-012: use a positive epsilon so equal keys (dot == 1) fall back to linear weights instead of dividing 0/0.
+    if (1.0 - dot < 1e-6)
     {
         // Linear weights; the second weight is t itself.
         s0 = 1.0 - t;
@@ -149,19 +142,23 @@ void CRotKeyList::Evaluate(int frame, CMatrix3* out)
     {
         if ((*this)[i].frame > frame)
         {
-            // Bug: when the first key is already later than the
-            // frame (i = 0), this test reads the w of the element before
-            // the array before the i == 0 case below is reached.
-            if ((*this)[i - 1].w == 1.0f && (*this)[i].w == 1.0f)
+            // BUG-RES-011: handle i == 0 before indexing (*this)[i - 1].
+            if (i == 0)
+            {
+                if ((*this)[0].w == 1.0f)
+                    out->SetIdentity();
+                else if (size() > 1)
+                {
+                    key.Slerp(0.0f, &(*this)[0], &(*this)[1], 0);
+                    out->FromQuat(key);
+                }
+                else
+                    out->FromQuat((*this)[0]);
+            }
+            else if ((*this)[i - 1].w == 1.0f && (*this)[i].w == 1.0f)
             {
                 // Both keys are "no rotation".
                 out->SetIdentity();
-            }
-            else if (i == 0 && size() > 1)
-            {
-                // Before the first key: the first key's rotation.
-                key.Slerp(0.0f, &(*this)[0], &(*this)[1], 0);
-                out->FromQuat(key);
             }
             else
             {
@@ -206,13 +203,19 @@ void CPosKeyList::Evaluate(int frame, CMatrix* out)
     {
         if ((*this)[i].frame > frame)
         {
-            // Bug: there is no case for i == 0, so a frame before
-            // the first key interpolates with the element before the array.
-            from = (*this)[i - 1].frame;
-            to = (*this)[i].frame;
-            t = (float)(frame - from) / (to - from);
-            key.Lerp(t, &(*this)[i - 1], &(*this)[i]);
-            out->SetTranslation(key.x, key.y, key.z);
+            // BUG-RES-011: handle i == 0 before indexing (*this)[i - 1].
+            if (i == 0)
+            {
+                out->SetTranslation((*this)[0].x, (*this)[0].y, (*this)[0].z);
+            }
+            else
+            {
+                from = (*this)[i - 1].frame;
+                to = (*this)[i].frame;
+                t = (float)(frame - from) / (to - from);
+                key.Lerp(t, &(*this)[i - 1], &(*this)[i]);
+                out->SetTranslation(key.x, key.y, key.z);
+            }
             break;
         }
     }

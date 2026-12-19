@@ -496,12 +496,12 @@ void CBattleObject::DrawSprite(CRC* rc, CMatrix* view)
                 rc->QueueSprite(p);
             }
         } else {
-            // Bug: the mirrored RGBA layer ignores m_scaleX.
+            // BUG-BATTLE-009: mirrored RGBA sprite layers ignore the battle actor's width scale.
             tops = (double)scr0.sy + layer->y * kx * layer->scale * m_scaleY;
             bottoms = (double)scr0.sy + (layer->y + sprm->m_rgbaFrames[layer->index]->m_height) * kx * layer->scale * m_scaleY + 1.0;
             if (layer->flags & 1) {
-                left = (double)scr0.sx + layer->x * kx * layer->scale;
-                right = (double)scr0.sx + (layer->x + sprm->m_rgbaFrames[layer->index]->m_width) * kx * layer->scale + 1.0;
+                left = (double)scr0.sx + layer->x * kx * layer->scale * m_scaleX;
+                right = (double)scr0.sx + (layer->x + sprm->m_rgbaFrames[layer->index]->m_width) * kx * layer->scale * m_scaleX + 1.0;
                 if (tops >= rc->m_height || bottoms <= 0.0f || left >= rc->m_width || right <= 0.0f) {
                     if (framen->m_layerCount == 1)
                         return;
@@ -1048,13 +1048,14 @@ void CBattleActor::Message(CActor* sender, int msg, int a, int b, int c)
     case 0x2737:
         m_battleOn = 0;
         break;
+    // BUG-BATTLE-033: freeze or knock-down after lethal spell damage overwrites the dying state (0x2718).
     case 0x2745:
-        if (IsOutOfAction())
+        if (IsOutOfAction() || m_state == 0x2718)
             break;
         ChangeState(0x274B);
         break;
     case 0x2746:
-        if (IsOutOfAction())
+        if (IsOutOfAction() || m_state == 0x2718)
             break;
         ChangeState(0x274C);
         m_gauge = 0;

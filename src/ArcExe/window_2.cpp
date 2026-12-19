@@ -67,10 +67,8 @@ void PumpMessages()
             TranslateMessage(&msg);
             DispatchMessageA(&msg);
         }
-        // Bug: this test removes the message it finds, and the
-        // loops above then read the next one into the same buffer, so
-        // that message is never dispatched.
-    } while (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE));
+        // BUG-GFX-010: the message pump drops the message found by its loop test.
+    } while (PeekMessageA(&msg, NULL, 0, 0, PM_NOREMOVE));
 
 #if !defined(ARC_RELEASE_LIMITED)
     // Limited Edition ends here, without topping up streamed music.
@@ -97,10 +95,8 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
         break;
 
     case WM_ACTIVATE:
-        // Bug: wParam also holds WA_CLICKACTIVE (2) and the
-        // "minimised" flag in its high word; only exactly 1 counts as
-        // activation here.
-        if (wParam != WA_ACTIVE)
+        // BUG-GFX-007: WM_ACTIVATE compares the whole wParam with 1.
+        if (LOWORD(wParam) == WA_INACTIVE || HIWORD(wParam) != 0)
         {
             if (g_mmStream)
                 g_mmStream->SetState(STREAMSTATE_STOP);

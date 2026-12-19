@@ -73,35 +73,32 @@ bool CBattleBullet::Update()
         // has one per bow; every other shooter gets effect 0x44.
         if (g_session.m_chars[g_session.m_party[m_srcIndex]].m_name == "\xbc\xbf\xb8\xb0") {
             weapon = g_session.m_chars[g_session.m_party[m_srcIndex]].GetWeapon();
-            // Bug: c_str() == "literal" compares two pointers,
-            // the item's heap copy of its name and the literal, so no
-            // test is ever true and every bow gets the else branch,
-            // effect 0x429 (the short bow's arrow). Kept as in the game.
-            if (g_itemTable.GetItem(weapon)->m_key.c_str() == "\xb0\xa2\xb1\xc3")                   // horn bow
+            // BUG-BATTLE-020: Celine's arrow lookup compared c_str() pointers instead of strings.
+            if (g_itemTable.GetItem(weapon)->m_key == "\xb0\xa2\xb1\xc3")                   // horn bow
                 SpawnEffect(0x420);
-            else if (g_itemTable.GetItem(weapon)->m_key.c_str() == "\xb0\xad\xb3\xeb")              // crossbow
+            else if (g_itemTable.GetItem(weapon)->m_key == "\xb0\xad\xb3\xeb")              // crossbow
                 SpawnEffect(0x421);
-            else if (g_itemTable.GetItem(weapon)->m_key.c_str() == "\xb0\xed\xb8\xae\xc5\xe4\xbd\xba")  // gorytos
+            else if (g_itemTable.GetItem(weapon)->m_key == "\xb0\xed\xb8\xae\xc5\xe4\xbd\xba")  // gorytos
                 SpawnEffect(0x422);
-            else if (g_itemTable.GetItem(weapon)->m_key.c_str() == "\xb1\xd7\xb7\xb9\xc0\xcc\xc6\xae\xba\xb8\xbf\xec")  // great bow
+            else if (g_itemTable.GetItem(weapon)->m_key == "\xb1\xd7\xb7\xb9\xc0\xcc\xc6\xae\xba\xb8\xbf\xec")  // great bow
                 SpawnEffect(0x423);
-            else if (g_itemTable.GetItem(weapon)->m_key.c_str() == "\xb4\xeb\xbf\xec\xc0\xfc")      // feathered arrow
+            else if (g_itemTable.GetItem(weapon)->m_key == "\xb4\xeb\xbf\xec\xc0\xfc")      // feathered arrow
                 SpawnEffect(0x424);
-            else if (g_itemTable.GetItem(weapon)->m_key.c_str() == "\xb7\xd5\xba\xb8\xbf\xec")      // long bow
+            else if (g_itemTable.GetItem(weapon)->m_key == "\xb7\xd5\xba\xb8\xbf\xec")      // long bow
                 SpawnEffect(0x425);
-            else if (g_itemTable.GetItem(weapon)->m_key.c_str() == "\xb7\xe7\xb5\xe5\xb6\xf3\xc0\xc7\xc8\xb0")  // Rudra's bow
+            else if (g_itemTable.GetItem(weapon)->m_key == "\xb7\xe7\xb5\xe5\xb6\xf3\xc0\xc7\xc8\xb0")  // Rudra's bow
                 SpawnEffect(0x426);
-            else if (g_itemTable.GetItem(weapon)->m_key.c_str() == "\xba\xbc\xb7\xce\xb1\xd7\xb4\xd9")  // Vologda
+            else if (g_itemTable.GetItem(weapon)->m_key == "\xba\xbc\xb7\xce\xb1\xd7\xb4\xd9")  // Vologda
                 SpawnEffect(0x427);
-            else if (g_itemTable.GetItem(weapon)->m_key.c_str() == "\xbb\xe7\xc1\xf6\xc5\xb8")      // sagitta
+            else if (g_itemTable.GetItem(weapon)->m_key == "\xbb\xe7\xc1\xf6\xc5\xb8")      // sagitta
                 SpawnEffect(0x428);
-            else if (g_itemTable.GetItem(weapon)->m_key.c_str() == "\xbc\xda\xba\xb8\xbf\xec")      // short bow
+            else if (g_itemTable.GetItem(weapon)->m_key == "\xbc\xda\xba\xb8\xbf\xec")      // short bow
                 SpawnEffect(0x429);
-            else if (g_itemTable.GetItem(weapon)->m_key.c_str() == "\xc0\xaf\xbf\xb1\xc0\xfc")      // willow-leaf arrow
+            else if (g_itemTable.GetItem(weapon)->m_key == "\xc0\xaf\xbf\xb1\xc0\xfc")      // willow-leaf arrow
                 SpawnEffect(0x42A);
-            else if (g_itemTable.GetItem(weapon)->m_key.c_str() == "\xc4\xc4\xc6\xf7\xc1\xf6\xc6\xae\xba\xb8\xbf\xec")  // composite bow
+            else if (g_itemTable.GetItem(weapon)->m_key == "\xc4\xc4\xc6\xf7\xc1\xf6\xc6\xae\xba\xb8\xbf\xec")  // composite bow
                 SpawnEffect(0x42B);
-            else if (g_itemTable.GetItem(weapon)->m_key.c_str() == "\xc5\xa9\xb7\xb9\xbc\xbe\xc6\xae")  // crescent
+            else if (g_itemTable.GetItem(weapon)->m_key == "\xc5\xa9\xb7\xb9\xbc\xbe\xc6\xae")  // crescent
                 SpawnEffect(0x42C);
             else
                 SpawnEffect(0x429);

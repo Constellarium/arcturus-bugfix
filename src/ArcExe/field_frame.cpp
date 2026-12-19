@@ -88,11 +88,8 @@ void CArcturusFrame::UpdateCursorMode()
         m_cursorMode = 7;
         if (g_mouse.GetLeftButton() == 1)
         {
-            // Bug: `old` should be the old choice
-            // (m_compassChoice), not the number of points, so the click
-            // sound plays on almost every click. F3/F4 in UpdateField do
-            // it right.
-            int old = m_compassCount;
+            // BUG-FIELD-007: save the previous choice, not the point count, so the click sound plays only when the choice changes.
+            int old = m_compassChoice;
             m_compassChoice++;
             if (m_compassChoice >= m_compassCount)
                 m_compassChoice = -1;
@@ -106,7 +103,8 @@ void CArcturusFrame::UpdateCursorMode()
         }
         else if (g_mouse.GetRightButton() == 1)
         {
-            int old = m_compassCount;   // BUG-FIELD-007, as above
+            // BUG-FIELD-007: save the previous choice, not the point count.
+            int old = m_compassChoice;
             m_compassChoice--;
             if (m_compassChoice < -1)
                 m_compassChoice = m_compassCount - 1;
@@ -261,53 +259,56 @@ void CArcturusFrame::UpdateChoice()
             script = (CTextRes*)GetWorld()->m_script;
             // m_choiceLine is file * 10000 + line.
             line = m_choiceLine % 10000;
-            while (line < script->m_lines.size())
+            // BUG-FIELD-008: bound every inner line scan to script->m_lines.size()
+            // and stop at the menu's own endchoose.
+            int scriptSize = (int)script->m_lines.size();
+            while (line + 1 < scriptSize)
             {
-                // Bug: the loops over empty lines do not stop
-                // at the end of the file.
                 ++line;
                 std::string s = script->GetLine(line);
                 tok.Split(s);
-                while (tok.size() == 0)
+                while (tok.size() == 0 && line + 1 < scriptSize)
                 {
                     ++line;
                     s = script->GetLine(line);
                     tok.Split(s);
                 }
+                if (tok.size() == 0)
+                    break;
                 tok.ToLower();
+
+                if (tok[0] == "endchoose")
+                    break;
 
                 if (tok[0] == "choose")
                 {
                     // A nested menu: skip to its endchoose.
-                    ++line;
-                    tok.Split(script->GetLine(line));
-                    while (tok.size() == 0)
-                    {
-                        ++line;
-                        s = script->GetLine(line);
-                        tok.Split(s);
-                    }
-                    tok.ToLower();
-
                     int depth = 0;
-                    while (tok[0] != "endchoose" || depth > 0)
+                    while (line + 1 < scriptSize)
                     {
-                        if (tok[0] == "choose")
-                            depth++;
-                        if (tok[0] == "endchoose")
-                            depth--;
                         ++line;
                         tok.Split(script->GetLine(line));
-                        while (tok.size() == 0)
+                        while (tok.size() == 0 && line + 1 < scriptSize)
                         {
                             ++line;
                             tok.Split(script->GetLine(line));
                         }
+                        if (tok.size() == 0)
+                            break;
                         tok.ToLower();
+                        if (tok[0] == "choose")
+                            depth++;
+                        else if (tok[0] == "endchoose")
+                        {
+                            if (depth == 0)
+                                break;
+                            depth--;
+                        }
                     }
+                    continue;
                 }
 
-                if (tok[0] == "case" && atoi(tok[1].c_str()) - 1 == m_choice)
+                if (tok[0] == "case" && tok.size() > 1 && atoi(tok[1].c_str()) - 1 == m_choice)
                 {
                     // Run the case in the script of whoever is speaking.
                     if (m_speaker)
@@ -603,6 +604,7 @@ void CArcturusFrame::UpdateField()
             if (m_messageState == 5 || m_messageState == 7)
                 DrawMoreMark(m_rc, m_rc->m_width - 40, m_rc->m_height - 30);
 
+            // BUG-UI-006: draw the field cursor with zWrite=0 so a rotated cursor does not stamp z=1e-6 into the depth buffer.
             if (m_choiceCount == 0 && (m_game.m_fade == 0 || m_game.m_fade == 10 || m_game.m_fade == 11))
             {
                 if (m_cursorMode == 0 || m_cursorMode == 3)
@@ -613,30 +615,30 @@ void CArcturusFrame::UpdateField()
                         (double)(g_leaderScreenY - mouseY)));
                     if (m_cursorMode == 6)
                         m_rc->DrawAct(mouseX, mouseY, actObj, sprSet, 1, 0, 1.0f,
-                                      angle, 0xFFFFFFFF, 1);
+                                      angle, 0xFFFFFFFF, 0);
                     else if (m_cursorMode == 7)
                         m_rc->DrawAct(mouseX, mouseY, actObj, sprSet, 2, 0, 1.0f,
-                                      angle, 0xFFFFFFFF, 1);
+                                      angle, 0xFFFFFFFF, 0);
                     else
                         m_rc->DrawAct(mouseX, mouseY, actObj, sprSet, m_cursorMode, 0,
-                                      1.0f, angle, 0xFFFFFFFF, 1);
+                                      1.0f, angle, 0xFFFFFFFF, 0);
                 }
                 else
                 {
                     if (m_cursorMode == 6)
                         m_rc->DrawAct(mouseX, mouseY, actObj, sprSet, 1, 0, 1.0f, 0,
-                                      0xFFFFFFFF, 1);
+                                      0xFFFFFFFF, 0);
                     else if (m_cursorMode == 7)
                         m_rc->DrawAct(mouseX, mouseY, actObj, sprSet, 2, 0, 1.0f, 0,
-                                      0xFFFFFFFF, 1);
+                                      0xFFFFFFFF, 0);
                     else
                         m_rc->DrawAct(mouseX, mouseY, actObj, sprSet, m_cursorMode, 0,
-                                      1.0f, 0, 0xFFFFFFFF, 1);
+                                      1.0f, 0, 0xFFFFFFFF, 0);
                 }
             }
             else
                 m_rc->DrawAct(mouseX, mouseY, actObj, sprSet, 0, 0, 1.0f, 0,
-                              0xFFFFFFFF, 1);
+                              0xFFFFFFFF, 0);
             m_rc->EndScene();
         }
 

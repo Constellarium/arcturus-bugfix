@@ -67,16 +67,15 @@ int CScrapDict::Parse(const char* path)
                     if (tokens[i] == "<")
                     {
                         i++;
-                        // Bug: a name without a closing ">" runs past the
-                        // last word (bug).
-                        while (tokens[i] != ">")
+                        // BUG-RES-014: stop the scrap-name scan at tokens.size() if ">" is missing.
+                        while (i < (int)tokens.size() && tokens[i] != ">")
                         {
                             if (m_scraps[n].name != "")
                                 m_scraps[n].name += " ";
                             m_scraps[n].name += tokens[i];
                             i++;
                         }
-                        if (tokens[i] == ">")
+                        if (i < (int)tokens.size() && tokens[i] == ">")
                             closeCount++;
                     }
                     i++;
@@ -103,13 +102,11 @@ int CScrapDict::Parse(const char* path)
             }
             else
             {
-                // A text line. The raw line is used, not the words. Its
-                // last character, the '\r' of a CR LF file, becomes the
-                // space between lines.
-                // Bug: with LF line ends the last letter of each line is
-                // replaced instead (bug).
-                page = page + std::string(line);
-                page.replace(page.length() - 1, 1, " ");
+                // BUG-RES-015: only strip a trailing '\r' so LF-only files keep their last character.
+                std::string raw(line);
+                if (!raw.empty() && raw[raw.length() - 1] == '\r')
+                    raw.erase(raw.length() - 1, 1);
+                page = page + raw + " ";
             }
         }
     }

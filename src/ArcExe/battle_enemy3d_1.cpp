@@ -643,9 +643,9 @@ void CBattleGagoile3d::ChangeState(int state)
     case ENEMY_STEP_BACK:
         SetAnim(1, 1, 2);
         break;
+    // BUG-BATTLE-019: duplicate CBattleEnemy3d::ChangeState(state) call counts each Gargoyle knock-out twice.
     case ENEMY_DYING:
         SetAnim(4, 1, 0);
-        CBattleEnemy3d::ChangeState(state);
         break;
     case ENEMY_CAST:
         SetAnim(3, 1, 0);

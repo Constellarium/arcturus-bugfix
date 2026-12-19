@@ -83,6 +83,8 @@ void CMacroRes::Unload()
         delete[] m_channels;
         m_channels = 0;
     }
+    // BUG-RSA-003: Unload leaves the channel count stale.
+    m_channelCount = 0;
 }
 
 int CMacroRes::GetChannelCount()
@@ -103,15 +105,21 @@ bool CMacroRes::Load(const char* name)
     CDataFile f;
     CMemFile memf;
 
-    // Bug: neither the open nor the load is checked; a missing
-    // file only shows the CMemFile read error boxes below.
-    f.Open(name, 0);
-    memf.Load(&f);
+    // BUG-RSA-003: no open, load or read is checked.
+    if (!f.Open(name, 0))
+        return false;
+    if (!memf.Load(&f))
+    {
+        f.Close();
+        return false;
+    }
     f.Close();
 #if defined(ARC_RELEASE_CHINA)
     // China copies the name into s_rsaName, as C3dWorldRes::Load does
     // with the script name.
-    memcpy(s_rsaName, name, 0x28);
+    // BUG-RSA-003: the 0x28-byte copy is not bounded to the name and not terminated.
+    strncpy(s_rsaName, name, 0x27);
+    s_rsaName[0x27] = 0;
 #endif
 
     char szGRSC[5] = "GRSC";
@@ -129,27 +137,40 @@ bool CMacroRes::Load(const char* name)
     char* textBuf;
 #endif
 
-    memf.Read(sig, 4);
+    if (!memf.Read(sig, 4))
+    {
+        memf.Free();
+        return false;
+    }
     sig[4] = 0;
     if (strcmp(sig, szGRSC) != 0)
     {
         ShowError("CMacroRes :: Invalid Format");
+        memf.Free();
         return false;
     }
 
     m_name = name;
 
-    memf.Read(&verMajor, 1);
-    memf.Read(&verMinor, 1);
+    if (!memf.Read(&verMajor, 1) || !memf.Read(&verMinor, 1))
+    {
+        memf.Free();
+        return false;
+    }
     if (verMajor != 1 || verMinor > 1)
     {
         ShowError("CMacroRes :: Unsupported Version");
+        memf.Free();
         return false;
     }
 
-    memf.Read(&m_channelCount, 4);
-    m_channels = new CMacroChannel[m_channelCount];
-    memf.Read(&m_length, 4);
+    if (!memf.Read(&m_channelCount, 4) || m_channelCount < 0 || !memf.Read(&m_length, 4))
+    {
+        m_channelCount = 0;
+        memf.Free();
+        return false;
+    }
+    m_channels = m_channelCount > 0 ? new CMacroChannel[m_channelCount] : 0;
 
     for (loop = 0; loop < m_channelCount; loop++)
     {
@@ -158,29 +179,49 @@ bool CMacroRes::Load(const char* name)
         int j;
         CMacroChannel* ch = &m_channels[loop];
 
-        // Bug: the name and id fields are read whole
-        // into buf; only the bytes before the first NUL are used.
-        memf.Read(buf, 0x50);
+        if (!memf.Read(buf, 0x50)) { Unload(); memf.Free(); return false; }
+        // BUG-RSA-002: the name and id fields are not terminated.
+        buf[0x50] = 0;
         ch->m_name = std::string(buf);
-        memf.Read(&ch->m_writeBack, 4);
-        memf.Read(&ch->m_moveType, 4);
-        memf.Read(buf, 0x50);
+        if (!memf.Read(&ch->m_writeBack, 4) || !memf.Read(&ch->m_moveType, 4)) { Unload(); memf.Free(); return false; }
+        if (!memf.Read(buf, 0x50)) { Unload(); memf.Free(); return false; }
+        buf[0x50] = 0;
         ch->m_id = std::string(buf);
 
-        memf.Read(&count, 4);
+        if (!memf.Read(&count, 4) || count < 0) { Unload(); memf.Free(); return false; }
         for (j = 0; j < count; j++)
         {
             int frame;
             int len;
             int step;
-            memf.Read(&frame, 4);
-            memf.Read(&step, 4);
-            memf.Read(&len, 4);
-            // Bug: len is not checked against the 1024-byte buf.
-            // Bug: the text is used up to its first NUL, which
-            // the loader does not add itself.
-            memf.Read(buf, len);
-            ch->Add(frame, step, std::string(buf));
+            if (!memf.Read(&frame, 4) || !memf.Read(&step, 4) || !memf.Read(&len, 4) || len < 0)
+            {
+                Unload();
+                memf.Free();
+                return false;
+            }
+            // BUG-RSA-001: record text longer than 1024 bytes overflows the stack.
+            // BUG-RSA-002: the record text is not terminated.
+            if (len < (int)sizeof(buf))
+            {
+                if (len > 0 && !memf.Read(buf, len)) { Unload(); memf.Free(); return false; }
+                buf[len] = 0;
+                ch->Add(frame, step, std::string(buf));
+            }
+            else
+            {
+                char* dynBuf = new char[len + 1];
+                if (!memf.Read(dynBuf, len))
+                {
+                    delete[] dynBuf;
+                    Unload();
+                    memf.Free();
+                    return false;
+                }
+                dynBuf[len] = 0;
+                ch->Add(frame, step, std::string(dynBuf));
+                delete[] dynBuf;
+            }
         }
     }
     memf.Free();
@@ -244,10 +285,15 @@ bool CMacroRes::Load(const char* name)
     }
     delete[] textBuf;
 
-    // Bug: the .jp open is not checked. If it fails, Size gives
-    // -1 and the reads work on a 0-byte buffer and a stale handle.
-    f.Open(jpName, 0);
+    // BUG-RSA-004: the sidecar is used without checking it opened.
+    if (!f.Open(jpName, 0))
+        return true;
     length = f.Size();
+    if (length < 0)
+    {
+        f.Close();
+        return true;
+    }
     textBuf = new char[length + 1];
     f.Read(textBuf, length);
     f.Close();
@@ -273,8 +319,6 @@ bool CMacroRes::Load(const char* name)
 
     // For every record, replace the first occurrence of the first .kr
     // line found in it by the .jp line with the same index.
-    // Bug: transLines[k] is not checked against the size of the
-    // .jp list.
     for (loop = 0; loop < m_channelCount; loop++)
     {
         CMacroChannel* pChannel = &m_channels[loop];
@@ -286,7 +330,9 @@ bool CMacroRes::Load(const char* name)
             int k;
             int found = 0;      // set, never used
             int pos;
-            for (k = 0; k < krArr.size(); k++)
+            // BUG-RSA-004: the sidecar substitution indexes past the shorter line list.
+            int pairCount = (int)(krArr.size() < transLines.size() ? krArr.size() : transLines.size());
+            for (k = 0; k < pairCount; k++)
             {
                 pos = text.find(krArr[k], 0);
                 if (pos != std::string::npos)

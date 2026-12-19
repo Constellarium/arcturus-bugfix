@@ -158,12 +158,12 @@ void __fastcall DrawAnimNode(CRC* rc, const CMatrix& world, int frame,
                     tri.v[2].tu = uOff + node->m_frames[frm].m_texVerts[face->texVertex[2]].u;
                     tri.v[2].tv = vAdd + node->m_frames[frm].m_texVerts[face->texVertex[2]].v;
                     if (unknown3) {
-                        // Bug: only the first corner is wrapped.
+                        // BUG-MODEL-003: wrap all three vertices (tri.v[k]), not only vertex 0.
                         for (int k = 0; k < 3; k++) {
-                            if (tri.v[0].tu > 1.0f)
-                                tri.v[0].tu -= 1.0f;
-                            if (tri.v[0].tv > 1.0f)
-                                tri.v[0].tv -= 1.0f;
+                            if (tri.v[k].tu > 1.0f)
+                                tri.v[k].tu -= 1.0f;
+                            if (tri.v[k].tv > 1.0f)
+                                tri.v[k].tv -= 1.0f;
                         }
                     }
                     rc->QueueCutoutTri(node->m_textures[face->texture], tri);
@@ -188,12 +188,12 @@ void __fastcall DrawAnimNode(CRC* rc, const CMatrix& world, int frame,
                     tri.v[2].tu = uOff + node->m_frames[frm].m_texVerts[face->texVertex[2]].u;
                     tri.v[2].tv = vAdd + node->m_frames[frm].m_texVerts[face->texVertex[2]].v;
                     if (unknown3) {
-                        // Bug: only the first corner is wrapped.
+                        // BUG-MODEL-003: wrap all three vertices (tri.v[k]), not only vertex 0.
                         for (int k = 0; k < 3; k++) {
-                            if (tri.v[0].tu > 1.0f)
-                                tri.v[0].tu -= 1.0f;
-                            if (tri.v[0].tv > 1.0f)
-                                tri.v[0].tv -= 1.0f;
+                            if (tri.v[k].tu > 1.0f)
+                                tri.v[k].tu -= 1.0f;
+                            if (tri.v[k].tv > 1.0f)
+                                tri.v[k].tv -= 1.0f;
                         }
                     }
                     rc->QueueAlphaTri(node->m_textures[face->texture], tri);
@@ -218,12 +218,12 @@ void __fastcall DrawAnimNode(CRC* rc, const CMatrix& world, int frame,
                     tri.v[2].tu = uOff + node->m_frames[frm].m_texVerts[face->texVertex[2]].u;
                     tri.v[2].tv = vAdd + node->m_frames[frm].m_texVerts[face->texVertex[2]].v;
                     if (unknown3) {
-                        // Bug: only the first corner is wrapped.
+                        // BUG-MODEL-003: wrap all three vertices (tri.v[k]), not only vertex 0.
                         for (int k = 0; k < 3; k++) {
-                            if (tri.v[0].tu > 1.0f)
-                                tri.v[0].tu -= 1.0f;
-                            if (tri.v[0].tv > 1.0f)
-                                tri.v[0].tv -= 1.0f;
+                            if (tri.v[k].tu > 1.0f)
+                                tri.v[k].tu -= 1.0f;
+                            if (tri.v[k].tv > 1.0f)
+                                tri.v[k].tv -= 1.0f;
                         }
                     }
                     rc->QueueAlphaTri(node->m_textures[face->texture], tri);
@@ -266,12 +266,12 @@ void __fastcall DrawAnimNode(CRC* rc, const CMatrix& world, int frame,
                     tri.v[1].tu = uOff + node->m_frames[frm].m_texVerts[face->texVertex[2]].u;
                     tri.v[1].tv = vAdd + node->m_frames[frm].m_texVerts[face->texVertex[2]].v;
                     if (unknown3) {
-                        // Bug: only the first corner is wrapped.
+                        // BUG-MODEL-003: wrap all three vertices (tri.v[k]), not only vertex 0.
                         for (int k = 0; k < 3; k++) {
-                            if (tri.v[0].tu > 1.0f)
-                                tri.v[0].tu -= 1.0f;
-                            if (tri.v[0].tv > 1.0f)
-                                tri.v[0].tv -= 1.0f;
+                            if (tri.v[k].tu > 1.0f)
+                                tri.v[k].tu -= 1.0f;
+                            if (tri.v[k].tv > 1.0f)
+                                tri.v[k].tv -= 1.0f;
                         }
                     }
                     rc->QueueCutoutTri(node->m_textures[face->texture], tri);
@@ -296,12 +296,12 @@ void __fastcall DrawAnimNode(CRC* rc, const CMatrix& world, int frame,
                     tri.v[1].tu = uOff + node->m_frames[frm].m_texVerts[face->texVertex[2]].u;
                     tri.v[1].tv = vAdd + node->m_frames[frm].m_texVerts[face->texVertex[2]].v;
                     if (unknown3) {
-                        // Bug: only the first corner is wrapped.
+                        // BUG-MODEL-003: wrap all three vertices (tri.v[k]), not only vertex 0.
                         for (int k = 0; k < 3; k++) {
-                            if (tri.v[0].tu > 1.0f)
-                                tri.v[0].tu -= 1.0f;
-                            if (tri.v[0].tv > 1.0f)
-                                tri.v[0].tv -= 1.0f;
+                            if (tri.v[k].tu > 1.0f)
+                                tri.v[k].tu -= 1.0f;
+                            if (tri.v[k].tv > 1.0f)
+                                tri.v[k].tv -= 1.0f;
                         }
                     }
                     rc->QueueAlphaTri(node->m_textures[face->texture], tri);
@@ -326,12 +326,12 @@ void __fastcall DrawAnimNode(CRC* rc, const CMatrix& world, int frame,
                     tri.v[1].tu = uOff + node->m_frames[frm].m_texVerts[face->texVertex[2]].u;
                     tri.v[1].tv = vAdd + node->m_frames[frm].m_texVerts[face->texVertex[2]].v;
                     if (unknown3) {
-                        // Bug: only the first corner is wrapped.
+                        // BUG-MODEL-003: wrap all three vertices (tri.v[k]), not only vertex 0.
                         for (int k = 0; k < 3; k++) {
-                            if (tri.v[0].tu > 1.0f)
-                                tri.v[0].tu -= 1.0f;
-                            if (tri.v[0].tv > 1.0f)
-                                tri.v[0].tv -= 1.0f;
+                            if (tri.v[k].tu > 1.0f)
+                                tri.v[k].tu -= 1.0f;
+                            if (tri.v[k].tv > 1.0f)
+                                tri.v[k].tv -= 1.0f;
                         }
                     }
                     rc->QueueAlphaTri(node->m_textures[face->texture], tri);
@@ -447,8 +447,8 @@ void __fastcall DrawFlatMesh(CRC* rc, C3dAnimNode* node, DWORD color)
                 tri.v[2].rhw = bias + sp2->sz;
                 tri.v[2].color = color;
                 tri.v[2].tu = 1.0f;
-                // Bug: index 3 is past the end; v[2].tv stays unset.
-                tri.v[3].tv = 1.0f;
+                // BUG-MODEL-005: index 3 is past the end; v[2].tv stays unset.
+                tri.v[2].tv = 1.0f;
                 rc->QueueWhiteTri(white->GetTexture(), tri);
         } else if (face->twoSided) {
                 CWhiteTri tri;
@@ -814,14 +814,15 @@ void C3dFieldModel::Message(CActor* sender, int msg, int a, int b, int c)
         m_actions[a].second = c;
         break;
     case 0x13:
-        // Bug: operator[] adds the action before find looks.
+        // BUG-MODEL-001: look up with find() before operator[] so an unknown action is not inserted.
         m_playing = 1;
-        m_curAction = a;
-        m_modelFrame = m_actions[m_curAction].first;
         m_tick = 0;
         if (m_actions.find(a) == m_actions.end()) {
             ShowError("\xB8\xB8\xB5\xE9\xBE\xEE\xC1\xF8 \xBE\xD7\xBC\xC7\xC0\xCC \xBE\xF8\xC0\xBD");
             m_curAction = -1;
+        } else {
+            m_curAction = a;
+            m_modelFrame = m_actions[m_curAction].first;
         }
         break;
     case 0x29:
@@ -1231,14 +1232,15 @@ void CMacroActor3d::Message(CActor* sender, int msg, int a, int b, int c)
         m_actions[a].second = c;
         break;
     case 0x13:
-        // Bug: operator[] adds the action before find looks.
+        // BUG-MODEL-001: look up with find() before operator[] so an unknown action is not inserted.
         m_playing = 1;
-        m_curAction = a;
-        m_modelFrame = m_actions[m_curAction].first;
         m_tick = 0;
         if (m_actions.find(a) == m_actions.end()) {
             ShowError("\xB8\xB8\xB5\xE9\xBE\xEE\xC1\xF8 \xBE\xD7\xBC\xC7\xC0\xCC \xBE\xF8\xC0\xBD");
             m_curAction = -1;
+        } else {
+            m_curAction = a;
+            m_modelFrame = m_actions[m_curAction].first;
         }
         break;
     case 0x32:

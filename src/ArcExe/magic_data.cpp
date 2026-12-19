@@ -23,12 +23,16 @@
 
 CMagicTable g_magicTable;
 
-// Bug: the error box does not stop the lookup; the caller gets
-// a pointer outside the array.
+// BUG-MAGIC-001: GetMagicTypeInfo returned an out-of-bounds pointer on an invalid index.
 MagicTypeInfo* CMagicTable::GetMagicTypeInfo(int index)
 {
     if (index < 0 || index >= m_count)
+    {
         ShowError("Error In MagicTypeInfo GetMagicTypeInfo(int index)");
+        if (m_count <= 0)
+            return NULL;
+        index = index < 0 ? 0 : m_count - 1;
+    }
     return &m_records[index];
 }
 
@@ -214,24 +218,20 @@ int CMagicTable::Load(const char* name)
     m_records = new MagicTypeInfo[m_count];
 
     // Pass 2: fill the records.
-    // Bug: this pass reads lines of at most 255 characters,
-    // pass 1 up to 1023; a longer line ends the load early.
-    // Bug: the tags read their words without checking how many
-    // the line has.
+    // BUG-MAGIC-003, BUG-MAGIC-004, BUG-MAGIC-005: match pass-1 1024-byte line buffer, stop <...> scan at end of line, and ignore tags past m_count.
     while (src)
     {
         std::string kname;
         std::string ename;
-        char text[256];
-        src.getline(text, 256);
+        char text[1024];
+        src.getline(text, 1024);
         tz.Split(std::string(text));
         if (tz.size())
         {
+            if (cur >= m_count)
+                continue;
             if (tz[0] == "#magic")
             {
-                // The words between the first "<" and ">" make the name,
-                // the words of the second pair the English name. A
-                // missing ">" reads past the words (bug).
                 k = 1;
                 nameNo = 0;
                 while (tz.size() > k)
@@ -239,7 +239,7 @@ int CMagicTable::Load(const char* name)
                     if (tz[k] == "<")
                     {
                         k++;
-                        while (tz[k] != ">")
+                        while (k < tz.size() && tz[k] != ">")
                         {
                             if (nameNo == 0)
                             {
@@ -255,7 +255,7 @@ int CMagicTable::Load(const char* name)
                             }
                             k++;
                         }
-                        if (tz[k] == ">")
+                        if (k < tz.size() && tz[k] == ">")
                             nameNo++;
                     }
                     k++;
@@ -349,8 +349,12 @@ int CMagicTable::Load(const char* name)
             }
             else if (tz[0] == "#key")
             {
-                // Bug: no length check on the 4-byte field.
-                strcpy(m_records[cur].key, tz[1].c_str());
+                // BUG-MAGIC-002, BUG-MAGIC-004: bound #key copy to the 4-byte field and check word count.
+                if (tz.size() >= 2)
+                {
+                    strncpy(m_records[cur].key, tz[1].c_str(), 3);
+                    m_records[cur].key[3] = 0;
+                }
             }
             else if (tz[0] == "#stateid")
             {

@@ -869,8 +869,6 @@ void CCharRecord::UpdateStats()
         }
     }
 
-    if (m_mp > m_maxMp)
-        m_mp = m_maxMp;
     if (m_speed < 0)
         m_speed = 0;
 
@@ -892,6 +890,10 @@ void CCharRecord::UpdateStats()
         m_speed = m_speed * 110 / 100;
     if (g_itemTable.GetItem(GetAccessory2())->m_key == "\xb4\xeb\xbd\xac\xb8\xb5")  // 대쉬링
         m_speed = m_speed * 110 / 100;
+
+    // BUG-SESSION-002: clamp current MP after the named-item max-MP adjustments (e.g. 포츈메일).
+    if (m_mp > m_maxMp)
+        m_mp = m_maxMp;
 
     m_attack += m_itemBonus0;
     m_defense += m_itemBonus1;
@@ -1063,14 +1065,17 @@ void CSession::GoToSnapshot()
     g_sceneManager.ChangeScene(g_session.m_snapshotMap);
 }
 
-// Seconds counted with 372-day years and 31-day months
-// (the year taken mod 256), from the UTC clock plus nine hours (Korean time).
 int CSession::GetClock()
 {
+    // BUG-SAVE-010: the play-time clock treats every month as 31 days.
     SYSTEMTIME t;
+    FILETIME ft;
+    ULARGE_INTEGER uli;
     GetSystemTime(&t);
-    return (t.wYear & 0xff) * 32140800 + t.wMonth * 2678400 + t.wDay * 86400
-         + (t.wHour + 9) * 3600 + t.wMinute * 60 + t.wSecond;
+    SystemTimeToFileTime(&t, &ft);
+    uli.LowPart = ft.dwLowDateTime;
+    uli.HighPart = ft.dwHighDateTime;
+    return (int)(uli.QuadPart / 10000000UI64);
 }
 
 // Set the default keys for the current control scheme.
@@ -1196,15 +1201,19 @@ void CSession::NewGame()
     m_battleVars.erase(m_battleVars.begin(), m_battleVars.end());
     m_eventFlags.erase(m_eventFlags.begin(), m_eventFlags.end());
     m_vars.erase(m_vars.begin(), m_vars.end());
-    // The two 256-entry tables are cleared 1024 entries deep; the
-    // excess lands in m_scrapDiary, which is cleared as well.
+    // BUG-SAVE-016: the two 256-entry diary tables are cleared 1024 entries deep.
     for (int aux = 0; aux < 0x400; aux++) {
         m_itemDiary[aux] = 0;
         m_monsterDiary[aux] = 0;
-        m_diary1247C[aux] = 0;
-        m_diary1287C[aux] = 0;
         m_scrapDiary[aux] = 0;
     }
+    for (int aux2 = 0; aux2 < 0x100; aux2++) {
+        m_diary1247C[aux2] = 0;
+        m_diary1287C[aux2] = 0;
+    }
+    // BUG-SAVE-013: a new game does not clear the storage.
+    for (int sIdx = 0; sIdx < 1000; sIdx++)
+        m_storage[sIdx] = 0;
 
     CTextRes* foe = dynamic_cast<CTextRes*>(GetResMgr()->Get("_LvlFactorData.scr"));
     if (foe) {
@@ -1307,12 +1316,13 @@ void CSession::NewGame()
                 } else if (tok[0] == "#ismagicman") {
                     m_chars[cur].m_usesMagic = atoi(tok[1].c_str());
                 } else if (tok[0] == "#magic") {
-                    // Bug: character 0, not cur.
                     for (int j = 1; j < tok.size(); j++)
-                        AddMagic(0, tok[j].c_str());
+                        // BUG-SESSION-003: _playerData.scr magic and skills all go to character 0.
+                        AddMagic(cur, tok[j].c_str());
                 } else if (tok[0] == "#skill") {
                     for (int j = 1; j < tok.size(); j++)
-                        LearnSkill(0, tok[j].c_str());
+                        // BUG-SESSION-003: _playerData.scr magic and skills all go to character 0.
+                        LearnSkill(cur, tok[j].c_str());
                 } else if (tok[0] == "#name") {
                     m_chars[cur].m_name = tok[1].c_str();
                 } else if (tok[0] == "#sprname") {
@@ -1597,7 +1607,9 @@ bool CSession::LoadGame(const char* path)
         varSizez -= 0x7D4;
     if (versiont > 4)
         varSizez -= 0x280;
-    if (varSizez < 0) {
+    // BUG-SAVE-006: reject out-of-range save versions and variable blocks too small to hold the count.
+    if (versiont < 0 || versiont > 5 || varSizez < 2) {
+        delete bufx;
         ShowError("\xbc\xbc\xc0\xcc\xba\xea \xc6\xc4\xc0\xcf \xc0\xcc\xbb\xf3!");
         return false;
     }
@@ -1743,13 +1755,14 @@ bool CSession::LoadGame(const char* path)
     memcpy(diary1287Cy, diaryBlkn + 0x900, 0x100);
     memcpy(scrapDiary, diaryBlkn + 0xA00, 0x400);
     for (i = 0; i < 0x400; i++) {
-        m_itemDiary[i] = itemDiary1[i];
-        m_monsterDiary[i] = monsterDiarys[i];
-        m_scrapDiary[i] = scrapDiary[i];
+        // BUG-SAVE-005: diary and flag bytes load sign-extended.
+        m_itemDiary[i] = (unsigned char)itemDiary1[i];
+        m_monsterDiary[i] = (unsigned char)monsterDiarys[i];
+        m_scrapDiary[i] = (unsigned char)scrapDiary[i];
     }
     for (i = 0; i < 0x100; i++) {
-        m_diary1247C[i] = diary1247Cx[i];
-        m_diary1287C[i] = diary1287Cy[i];
+        m_diary1247C[i] = (unsigned char)diary1247Cx[i];
+        m_diary1287C[i] = (unsigned char)diary1287Cy[i];
     }
 
     // Tactics, two dwords per character.
@@ -1773,10 +1786,16 @@ bool CSession::LoadGame(const char* path)
     m_vars.erase(m_vars.begin(), m_vars.end());
     for (i = 0; i < varCountn; i++) {
 #else
-    varss = new BYTE[(varCountn & 0xFFFF) * 0x2A];
-    memcpy(varss, varBlkm + 2, (varCountn & 0xFFFF) * 0x2A);
+    // BUG-SAVE-006: clamp the saved variable count to what actually fits in varBlkm.
+    int maxVars = (varSizez - 2) / 0x2A;
+    int safeVarCount = (varCountn & 0xFFFF);
+    if (safeVarCount > maxVars)
+        safeVarCount = maxVars;
+    varss = new BYTE[safeVarCount * 0x2A];
+    if (safeVarCount > 0)
+        memcpy(varss, varBlkm + 2, safeVarCount * 0x2A);
     m_vars.erase(m_vars.begin(), m_vars.end());
-    for (i = 0; i < (varCountn & 0xFFFF); i++) {
+    for (i = 0; i < safeVarCount; i++) {
 #endif
         m_vars.insert(std::pair<std::string, int>(
             std::string((char*)varss + i * 0x2A),
@@ -1796,7 +1815,8 @@ bool CSession::LoadGame(const char* path)
         memcpy(stash, stashBlk2, 1000);
         memcpy(&stashMoney, stashBlk2 + 1000, 4);
         for (i = 0; i < 1000; i++)
-            m_stash[i] = stash[i];
+            // BUG-SAVE-004: stash counts above 127 load negative.
+            m_stash[i] = (unsigned char)stash[i];
         m_stashMoney = stashMoney;
     }
 
@@ -1887,7 +1907,8 @@ bool CSession::SaveGame(const char* path)
     BYTE* vars2;
     BYTE* baseBlks;
     char scrapDiaryx[1024];
-    int tactics[32]; // too small for the 64 dwords below (BUG-SAVE-014)
+    // BUG-SAVE-014: the tactics buffer is half the size it is filled to.
+    int tactics[64];
     BYTE* varBlkx;
     BYTE inventory2[1000];
     BYTE* tacticBlkm;
@@ -1909,7 +1930,9 @@ bool CSession::SaveGame(const char* path)
     size = 5;
 
     // Map, money, play time, position.
-    strcpy(mapNamev, m_snapshotMap.c_str());
+    // BUG-SAVE-002: the fixed 0x28-byte map name field copies past the string.
+    memset(mapNamev, 0, 0x28);
+    strncpy(mapNamev, m_snapshotMap.c_str(), 0x27);
     mapBlk = new BYTE[0x3C];
     size += 0x3C;
     memcpy(mapBlk, mapNamev, 0x28);
@@ -1973,7 +1996,8 @@ bool CSession::SaveGame(const char* path)
             inventory2[i0] = GetItemCount(i0);
         else
             inventory2[i0] = 0;
-        stor[i0] = m_storage[i0];
+        // BUG-SAVE-004: storage counts above 255 wrap.
+        stor[i0] = (BYTE)(m_storage[i0] < 0 ? 0 : (m_storage[i0] > 255 ? 255 : m_storage[i0]));
     }
     itemBlkm = new BYTE[2000];
     size += 2000;
@@ -2026,11 +2050,14 @@ bool CSession::SaveGame(const char* path)
     vars2 = new BYTE[varCountt * 0x2A];
     i0 = 0;
     std::map<std::string, int>::iterator it2 = m_vars.begin();
-    while (it2 != m_vars.end()) {
+    // BUG-SAVE-012: the variable write loop is not bounded by the allocated count.
+    while (it2 != m_vars.end() && i0 < varCountt) {
         std::string name = it2->first;
         int value = it2->second;
-        memcpy(vars2 + i0 * 0x2A, name.c_str(), 0x28);
-        *(WORD*)(vars2 + i0 * 0x2A + 0x28) = value;
+        // BUG-SAVE-002: the fixed 0x28-byte variable name field copies past the string.
+        memset(vars2 + i0 * 0x2A, 0, 0x28);
+        strncpy((char*)(vars2 + i0 * 0x2A), name.c_str(), 0x27);
+        *(WORD*)(vars2 + i0 * 0x2A + 0x28) = (WORD)value;
         it2++;
         i0++;
     }
@@ -2049,8 +2076,11 @@ bool CSession::SaveGame(const char* path)
 
     // The stash and its money.
     stashBlk2 = new BYTE[0x7D4];
+    // BUG-SAVE-001: 1000 bytes of uninitialised memory in every save.
+    memset(stashBlk2, 0, 0x7D4);
     for (i0 = 0; i0 < 1000; i0++)
-        stashBlk2[i0] = m_stash[i0];
+        // BUG-SAVE-004: stash counts above 255 wrap.
+        stashBlk2[i0] = (BYTE)(m_stash[i0] < 0 ? 0 : (m_stash[i0] > 255 ? 255 : m_stash[i0]));
     memcpy(stashBlk2 + 1000, &m_stashMoney, 4);
     size += 0x7D4;
 
@@ -2134,8 +2164,7 @@ bool CSession::SaveGame(const char* path)
 }
 
 // Build the battle sprite paths of character `id`. The suffix comes from the weapon's type; a few
-// weapons named by their romanized key get "_" + key. The keys in
-// item.txt are Korean, so these compares never succeed (bug).
+// named weapons get their own battle-sprite suffix.
 void CSession::BuildBattleSprite(int id)
 {
     int tmp = g_itemTable.GetItem(m_chars[id].GetWeapon())->Get(7);
@@ -2143,8 +2172,10 @@ void CSession::BuildBattleSprite(int id)
     std::string key = g_itemTable.GetItem(m_chars[id].GetWeapon())->m_key;
     std::string idx;
 
-#if defined(ARC_RELEASE_ROTP)
-    // RotP: m_key holds the Korean item name;
+// BUG-ITEM-003: Japan CD and Japan DVD item.txt keys are Korean, so match Korean keys
+// to the romanized battle-sprite suffixes just like Romance of the Package does.
+#if !defined(ARC_RELEASE_CHINA) && !defined(ARC_FAMILY_2001)
+    // m_key holds the Korean item name;
     // the battle-sprite suffix is an English literal, not "_" + key.
     switch (tmp)
     {
@@ -2229,164 +2260,74 @@ void CSession::BuildBattleSprite(int id)
     switch (tmp)
     {
     case 0:
-#if defined(ARC_RELEASE_CHINA) || defined(ARC_FAMILY_2001)
         if (key == "\xc0\xd7\xbe\xee\xc0\xc7\xc7\xf4" || key == "\xb3\xd7\xc0\xcc\xb0\xc7" || key == "\xbe\xee\xc3\xb4\xb0\xcb")
-#else
-        if (key == "fishstou" || key == "naigun" || key == "echuks")
-#endif
             idx = "_" + key;
         else
-#if defined(ARC_RELEASE_CHINA) || defined(ARC_FAMILY_2001)
             idx = "_\xb0\xcb";
-#else
-            idx = "_sw";
-#endif
         break;
     case 1:
-#if defined(ARC_RELEASE_CHINA) || defined(ARC_FAMILY_2001)
         if (key == "\xb4\xf5\xc5\xa9")
-#else
-        if (key == "dyrk")
-#endif
             idx = "_" + key;
         else
-#if defined(ARC_RELEASE_CHINA) || defined(ARC_FAMILY_2001)
             idx = "_\xb4\xdc\xb0\xcb";
-#else
-            idx = "_dirk";
-#endif
         break;
     case 2:
-#if defined(ARC_RELEASE_CHINA) || defined(ARC_FAMILY_2001)
         if (key == "\xc7\xc1\xb6\xf7\xba\xa3\xb8\xa3\xb1\xd7")
-#else
-        if (key == "fraamberrg")
-#endif
             idx = "_" + key;
         else
-#if defined(ARC_RELEASE_CHINA) || defined(ARC_FAMILY_2001)
             idx = "_\xbe\xe7\xbc\xd5\xb0\xcb";
-#else
-            idx = "_yahdsw";
-#endif
         break;
     case 3:
-#if defined(ARC_RELEASE_CHINA) || defined(ARC_FAMILY_2001)
         idx = "_\xb5\xb5";
-#else
-        idx = "_do";
-#endif
         break;
     case 4:
-#if defined(ARC_RELEASE_CHINA) || defined(ARC_FAMILY_2001)
         if (key == "\xc6\xae\xb7\xaf\xbd\xba\xc6\xc3\xbe\xd7\xbd\xba" || key == "\xb5\xb5\xb7\xce\xc0\xcc\xbe\xee")
-#else
-        if (key == "trusting_axe" || key == "doroiier")
-#endif
             idx = "_" + key;
         else
-#if defined(ARC_RELEASE_CHINA) || defined(ARC_FAMILY_2001)
             idx = "_\xb5\xb5\xb3\xa2";
-#else
-            idx = "__axe";
-#endif
         break;
     case 5:
-#if defined(ARC_RELEASE_CHINA) || defined(ARC_FAMILY_2001)
         if (key == "\xc5\xd7\xba\xce\xc2\xc5")
-#else
-        if (key == "tebuze")
-#endif
             idx = "_" + key;
         else
-#if defined(ARC_RELEASE_CHINA) || defined(ARC_FAMILY_2001)
             idx = "_\xb8\xde\xc0\xcc\xbd\xba";
-#else
-            idx = "__mace_";
-#endif
         break;
     case 6:
-#if defined(ARC_RELEASE_CHINA) || defined(ARC_FAMILY_2001)
         idx = "_\xc3\xa4\xc2\xef";
-#else
-        idx = "_hejk";
-#endif
         break;
     case 7:
-#if defined(ARC_RELEASE_CHINA) || defined(ARC_FAMILY_2001)
         if (key == "\xc6\xad\xc5\xac\xb7\xb9\xc6\xbc")
-#else
-        if (key == "tunkleti")
-#endif
             idx = "_" + key;
         else
-#if defined(ARC_RELEASE_CHINA) || defined(ARC_FAMILY_2001)
             idx = "_\xc3\xa2";
-#else
-            idx = "_sp";
-#endif
         break;
     case 8:
-#if defined(ARC_RELEASE_CHINA) || defined(ARC_FAMILY_2001)
         idx = "_\xba\xc0";
-#else
-        idx = "__b";
-#endif
         break;
     case 9:
-#if defined(ARC_RELEASE_CHINA) || defined(ARC_FAMILY_2001)
         if (key == "\xc7\xdb\xb9\xf6\xb5\xe5" || key == "\xba\xb8\xbf\xef\xc1\xee")
-#else
-        if (key == "halbrd" || key == "bowlzz")
-#endif
             idx = "_" + key;
         else
-#if defined(ARC_RELEASE_CHINA) || defined(ARC_FAMILY_2001)
             idx = "_\xc6\xfa\xbe\xcf";
-#else
-            idx = "_fall";
-#endif
         break;
     case 10:
-#if defined(ARC_RELEASE_CHINA) || defined(ARC_FAMILY_2001)
         idx = "_\xbf\xcf\xb5\xe5";
-#else
-        idx = "_wand";
-#endif
         break;
     case 11:
-#if defined(ARC_RELEASE_CHINA) || defined(ARC_FAMILY_2001)
         if (key == "\xbc\xf4\xba\xb8\xbf\xec" || key == "\xc0\xaf\xbf\xb1\xc0\xfc")
             idx = "_\xba\xb8\xc5\xeb\xc8\xb0";
-#else
-        if (key == "shtbow" || key == "yuyupj")
-            idx = "_bobxbo";
-#endif
         else
-#if defined(ARC_RELEASE_CHINA) || defined(ARC_FAMILY_2001)
             idx = "_\xb0\xad\xc7\xd1\xc8\xb0";
-#else
-            idx = "_kahabo";
-#endif
         break;
     case 12:
-#if defined(ARC_RELEASE_CHINA) || defined(ARC_FAMILY_2001)
         idx = "_\xb3\xca\xc5\xac";
-#else
-        idx = "_nukl";
-#endif
         break;
     case 13:
-#if defined(ARC_RELEASE_CHINA) || defined(ARC_FAMILY_2001)
         idx = "_\xbc\xba\xc8\xad\xb7\xc9";
-#else
-        idx = "_sungha";
-#endif
         break;
     default:
         ShowError("\xc0\xdf\xb8\xf8\xb5\xc8 \xb9\xab\xb1\xe2 \xc5\xac\xb7\xa1\xbd\xba");
     }
-
 #endif
 
     // No weapon: the suffix depends on the character.
@@ -3997,14 +3938,17 @@ void CSession::MoveMemberDown(int slot)
 }
 
 // Move character `id` from the party to the bench. The
-// overflow check tests the party size (bug).
+// BUG-UI-001: bench overflow check tested m_partySize > 12 instead of m_benchSize against the 32-slot bench.
 void CSession::WaitPlayer(int id)
 {
     LeavePlayer(id);
+    if (m_benchSize >= 32)
+    {
+        ShowError("CSession::WaitPlayer-InnPartyOverflow");
+        return;
+    }
     m_bench[m_benchSize] = id;
     m_benchSize++;
-    if (m_partySize > 12)
-        ShowError("CSession::WaitPlayer-InnPartyOverflow");
 }
 
 // Move character `id` from the bench back into the party.
@@ -4794,13 +4738,8 @@ void CSession::PlayerHitEnemy(int src, int dst)
             if (m_chars[res].m_hp > m_chars[res].m_maxHp)
                 m_chars[res].m_hp = m_chars[res].m_maxHp;
         }
-#if defined(ARC_FAMILY_2001)
-        // The 2001 family spells the key 보형용해머,
-        // as does the Limited Edition exe; China, DVD and RotP have 보병용해머.
-        else if (g_itemTable.GetItem(m_chars[m_party[src]].GetWeapon())->m_key == "\xba\xb8\xc7\xfc\xbf\xeb\xc7\xd8\xb8\xd3"  /* 보형용해머 */)
-#else
+        // BUG-SESSION-005: use the shipped item.txt key 보병용해머 across all builds (2001 family misspelled it as 보형용해머).
         else if (g_itemTable.GetItem(m_chars[m_party[src]].GetWeapon())->m_key == "\xba\xb8\xba\xb4\xbf\xeb\xc7\xd8\xb8\xd3"  /* 보병용해머 */)
-#endif
         {
             if (m_enemies[dst].m_bp < m_enemies[dst].m_maxBp / 2 && Rand(5) == 0)
                 m_enemies[dst].m_bp = 0;
@@ -4827,15 +4766,14 @@ void CSession::PlayerHitEnemy(int src, int dst)
                     float dist = self->Distance2d(m_enemies[i].m_battleObj->m_pos.x, m_enemies[i].m_battleObj->m_pos.z);
                     if (reach > dist)
                     {
-                        int splash = MeleeDamage(src, 1, dst, 0) * 2 / 3;
+                        // BUG-SESSION-004: splash victims take a roll against the main target and show its damage.
+                        int splash = MeleeDamage(src, 1, i, 0) * 2 / 3;
                         if (split)
                             m_enemies[i].m_battleObj->Message(self, 0x274D, splash * aux / 100, splash * pctB / 100, 0);
                         else
                             m_enemies[i].m_battleObj->Message(self, 0x2712, splash, self->m_attackSub, self->m_hitKind);
-                        // Bug: the number drawn is the main
-                        // hit's damage, not the splash damage.
                         if (m_enemies[i].m_battleObj->m_state != 0x2723 && m_enemies[i].m_battleObj->m_state != 0x2724)
-                            m_enemies[i].m_battleObj->ShowDamage(idx, 0, 0, 0, 0, 0, 0);
+                            m_enemies[i].m_battleObj->ShowDamage(splash, 0, 0, 0, 0, 0, 0);
                     }
                 }
             }
@@ -4980,8 +4918,8 @@ void CSession::EnemyHitPlayer(int src, int dst)
                     m_vars["__\xbe\xc6\xb4\xe4\xc5\xcd\xba\xed\xbe\xc6\xb8\xd3" "BAR"] += 3;
                     if (g_itemTable.GetItem(m_chars[slot].GetBody())->Get(1) + m_vars["__\xbe\xc6\xb4\xe4\xc5\xcd\xba\xed\xbe\xc6\xb8\xd3" "DEF"] / 10 > 400)
                         m_vars["__\xbe\xc6\xb4\xe4\xc5\xcd\xba\xed\xbe\xc6\xb8\xd3" "DEF"] = (400 - g_itemTable.GetItem(m_chars[slot].GetBody())->Get(1)) * 10;
-                    // Bug: the cap tests Get(1) but sets from Get(6).
-                    if (g_itemTable.GetItem(m_chars[m_party[dst]].GetBody())->Get(1) + m_vars["__\xbe\xc6\xb4\xe4\xc5\xcd\xba\xed\xbe\xc6\xb8\xd3" "BAR"] / 10 > 200)
+                    // BUG-BATTLE-002: the adaptable-armour barrier cap tests the wrong stat.
+                    if (g_itemTable.GetItem(m_chars[m_party[dst]].GetBody())->Get(6) + m_vars["__\xbe\xc6\xb4\xe4\xc5\xcd\xba\xed\xbe\xc6\xb8\xd3" "BAR"] / 10 > 200)
                         m_vars["__\xbe\xc6\xb4\xe4\xc5\xcd\xba\xed\xbe\xc6\xb8\xd3" "BAR"] = (200 - g_itemTable.GetItem(m_chars[slot].GetBody())->Get(6)) * 10;
                     m_chars[slot].UpdateStats();
                 }
@@ -5288,11 +5226,11 @@ int CSession::HitTest(int srcIndex, int srcIsPlayer, int dstIndex, int dstIsPlay
             if (Rand(3) == 0)
                 return 0;
         }
-        // Bug: the full-gauge critical is stored and never read.
+        // BUG-BATTLE-001: the full-gauge critical is thrown away.
         if (m_chars[id].m_gauge == 100)
         {
             m_chars[id].m_gauge = 0;
-            zone = 2;
+            return 2;
         }
         atk = m_chars[id].GetBase3() + m_chars[id].m_critical + g_itemTable.m_items[m_chars[id].GetWeapon()]->Get(5);
         atk += m_chars[id].m_level;
@@ -5883,14 +5821,8 @@ int CSession::MeleeDamage(int srcIndex, int srcIsPlayer, int dstIndex, int dstIs
             if (buf == 1 || buf == 2 || buf == 3 || buf == 4 || buf == 7)
                 goto noElement;
         }
-#if defined(ARC_FAMILY_2001)
-        // The 2001 family compares with 가시관면류, the item
-        // name with its last two syllables swapped; the earlier test in this function and the DVD,
-        // China and RotP builds use 가시면류관.
-        if (g_itemTable.GetItem(m_chars[id].GetEquip7F0())->m_key == "\xb0\xa1\xbd\xc3\xb0\xfc\xb8\xe9\xb7\xf9")
-#else
+        // BUG-SESSION-006: use the shipped item.txt key 가시면류관 across all builds (2001 family swapped the last two syllables).
         if (g_itemTable.GetItem(m_chars[id].GetEquip7F0())->m_key == "\xb0\xa1\xbd\xc3\xb8\xe9\xb7\xf9\xb0\xfc")
-#endif
         {
             if (buf == 5)
                 goto noElement;
@@ -6380,7 +6312,8 @@ void CSession::ProcessException(int index, int isPlayer)
             {
                 if (g_gameFrame->m_game.m_stateTime % (period * 2) == 0)
                 {
-                    c->m_hp += c->m_maxMp / 100 > 0 ? c->m_maxMp / 100 : 1;
+                    // BUG-SESSION-001: HP regeneration scaled by max MP.
+                    c->m_hp += c->m_maxHp / 100 > 0 ? c->m_maxHp / 100 : 1;
                     if (c->m_hp > c->m_maxHp)
                         c->m_hp = c->m_maxHp;
                 }
@@ -6411,7 +6344,8 @@ void CSession::ProcessException(int index, int isPlayer)
             {
                 if (g_gameFrame->m_game.m_stateTime % (period * 2) == 0)
                 {
-                    c->m_hp += c->m_maxMp / 100 > 0 ? c->m_maxMp / 100 : 1;
+                    // BUG-SESSION-001: HP regeneration scaled by max MP.
+                    c->m_hp += c->m_maxHp / 100 > 0 ? c->m_maxHp / 100 : 1;
                     if (c->m_hp > c->m_maxHp)
                         c->m_hp = c->m_maxHp;
                 }
@@ -6601,7 +6535,8 @@ int CSession::BaseDamage(int attack, int atkLevel, int defence, int defLevel,
         {
             int gap = atkLevel - defLevel;
             int x = attack - attack * defence / 900;
-            damage = (int)((x - x * gap / 33) * 0.8f);
+            // BUG-BATTLE-028: enemy damage to the party falls as the enemy's level rises above the target's.
+            damage = (int)((x + x * gap / 33) * 0.8f);
         }
         else
         {

@@ -16,15 +16,16 @@
 // item starts 40 bytes later, so the size is 40.
 char g_currentDir[40] = "\\";
 
-// Bug: the handle is not set here (see Size()).
+// BUG-RES-010: initialize m_handle and close write handles in destructor and Close().
 CDataFile::CDataFile()
 {
+    m_handle = INVALID_HANDLE_VALUE;
     m_packed = 0;
 }
 
-// Bug: a handle opened for writing is not closed here.
 CDataFile::~CDataFile()
 {
+    Close();
 }
 
 int CDataFile::Open(const char* name, int mode)
@@ -95,13 +96,16 @@ void CDataFile::Write(const void* buffer, DWORD count)
     WriteFile(m_handle, buffer, count, &written, NULL);
 }
 
-// Bug: CloseHandle is never called on m_handle, so every file opened
-// for writing stays open until the game exits.
+// BUG-RES-010: close the Windows write handle when closing the file.
 void CDataFile::Close()
 {
     if (m_packed) {
         VfsClose(m_packed);
         m_packed = 0;
+    }
+    if (m_handle != INVALID_HANDLE_VALUE) {
+        CloseHandle(m_handle);
+        m_handle = INVALID_HANDLE_VALUE;
     }
 }
 
@@ -113,14 +117,15 @@ void CDataFile::Seek(int offset, int whence)
         m_packed->Seek(offset, whence == 0 ? 0 : (whence == 2 ? 2 : 1));
 }
 
-// Bug: without a stream this asks Windows for the size of the write
-// handle, which may never have been set.
+// BUG-RES-009: return 0 when neither a VFS stream nor a valid write handle is open.
 int CDataFile::Size()
 {
     if (m_packed)
         return m_packed->GetSize();
-    else
+    else if (m_handle != INVALID_HANDLE_VALUE)
         return GetFileSize(m_handle, NULL);
+    else
+        return 0;
 }
 
 // Drops a leading ".\" or "\.\" so that the folder always

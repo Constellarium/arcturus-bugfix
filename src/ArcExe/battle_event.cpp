@@ -80,23 +80,37 @@ void __fastcall SetVar(std::string name, int value)
         if (name == "#gold")
             g_session.m_money = value;
         else
-            g_session.SetItemCount(g_itemTable.FindKey(name.c_str() + 1), value);
+        {
+            // BUG-BEV-005: #key with an unknown item passes id -1 to SetItemCount.
+            int itemId = g_itemTable.FindKey(name.c_str() + 1);
+            if (itemId >= 0)
+                g_session.SetItemCount(itemId, value);
+        }
     }
     else if (name[0] == '%')
     {
+        // BUG-BEV-004: %who with an unknown character writes m_chars[-1].m_level.
         std::string who(name.c_str() + 1);
-        g_session.m_chars[g_session.FindCharacter(who)].m_level = value;
+        int charId = g_session.FindCharacter(who);
+        if (charId >= 0)
+            g_session.m_chars[charId].m_level = value;
+        else
+            ShowError((who + " \xc0\xcc\xbe\xf8\xc0\xbd").c_str());
     }
     else if (name[0] == '@')
     {
         if (name.find("itemnumber") != -1)
         {
+            // BUG-BEV-005: @itemnumber with an unknown item passes id -1 to SetItemCount.
             std::string key(name.c_str() + 11);
-            g_session.SetItemCount(g_session.FindItem(key), value);
+            int itemId = g_session.FindItem(key);
+            if (itemId >= 0)
+                g_session.SetItemCount(itemId, value);
         }
         else if (name.find("alldead") != -1)
         {
-            ShowError("cannot set value enemynumber");
+            // BUG-BEV-006: writing @alldead reports "enemynumber" instead of "alldead".
+            ShowError("cannot set value alldead");
         }
         else if (name.find("actormaxhp") != -1)
         {
@@ -198,19 +212,30 @@ int __fastcall GetVar(std::string name)
         if (name == "#gold")
             return g_session.m_money;
         else
-            return g_session.GetItemCount(g_itemTable.FindKey(name.c_str() + 1));
+        {
+            // BUG-BEV-005: #key with an unknown item passes id -1 to GetItemCount.
+            int itemId = g_itemTable.FindKey(name.c_str() + 1);
+            return itemId >= 0 ? g_session.GetItemCount(itemId) : 0;
+        }
     }
     else if (name[0] == '%')
     {
+        // BUG-BEV-004: %who with an unknown character reads m_chars[-1].m_level.
         std::string who(name.c_str() + 1);
-        return g_session.m_chars[g_session.FindCharacter(who)].m_level;
+        int charId = g_session.FindCharacter(who);
+        if (charId >= 0)
+            return g_session.m_chars[charId].m_level;
+        ShowError((who + " \xc0\xcc\xbe\xf8\xc0\xbd").c_str());
+        return 0;
     }
     else if (name[0] == '@')
     {
         if (name.find("itemnumber") != -1)
         {
+            // BUG-BEV-005: @itemnumber with an unknown item passes id -1 to GetItemCount.
             std::string key(name.c_str() + 11);
-            return g_session.GetItemCount(g_session.FindItem(key));
+            int itemId = g_session.FindItem(key);
+            return itemId >= 0 ? g_session.GetItemCount(itemId) : 0;
         }
         else if (name.find("alldead") != -1)
         {
@@ -662,9 +687,7 @@ void CArcturusFrame::RunBattleEvent(int line, std::stack<int>* ifStack, std::sta
                 ifStack->push(ParseCompare(lines->GetLine(line).c_str(), &pos));
                 if (ifStack->top() == 0)
                 {
-                    // Skip to the else, elseif or endif of this if.
-                    // Bug: only the first line is checked for
-                    // being blank.
+                    // BUG-BEV-008: skip blank lines inside skipped if blocks instead of indexing empty tok[0].
                     int depth = 0;
                     line++;
                     tok.Split(lines->GetLine(line));
@@ -682,6 +705,11 @@ void CArcturusFrame::RunBattleEvent(int line, std::stack<int>* ifStack, std::sta
                             depth--;
                         line++;
                         tok.Split(lines->GetLine(line));
+                        while (tok.size() == 0)
+                        {
+                            line++;
+                            tok.Split(lines->GetLine(line));
+                        }
                         tok.ToLower();
                     }
                     line--;
@@ -691,9 +719,7 @@ void CArcturusFrame::RunBattleEvent(int line, std::stack<int>* ifStack, std::sta
             {
                 if (ifStack->top() != 0)
                 {
-                    // The if part ran: skip to the endif.
-                    // Bug: the endif is stepped over below, so
-                    // the if stack is not popped.
+                    // BUG-BEV-008, BUG-BEV-009: skip blank lines and pop ifStack when skipping to endif.
                     int depth = 0;
                     while (tok[0] != "endif" || depth > 0)
                     {
@@ -703,15 +729,21 @@ void CArcturusFrame::RunBattleEvent(int line, std::stack<int>* ifStack, std::sta
                             depth--;
                         line++;
                         tok.Split(lines->GetLine(line));
+                        while (tok.size() == 0)
+                        {
+                            line++;
+                            tok.Split(lines->GetLine(line));
+                        }
                         tok.ToLower();
                     }
+                    ifStack->pop();
                 }
             }
             else if (tok[0] == "elseif")
             {
                 if (ifStack->top() != 0)
                 {
-                    // An earlier part ran: skip to the endif.
+                    // BUG-BEV-008, BUG-BEV-009: skip blank lines and pop ifStack when skipping to endif.
                     int depth = 0;
                     while (tok[0] != "endif" || depth > 0)
                     {
@@ -721,8 +753,14 @@ void CArcturusFrame::RunBattleEvent(int line, std::stack<int>* ifStack, std::sta
                             depth--;
                         line++;
                         tok.Split(lines->GetLine(line));
+                        while (tok.size() == 0)
+                        {
+                            line++;
+                            tok.Split(lines->GetLine(line));
+                        }
                         tok.ToLower();
                     }
+                    ifStack->pop();
                     line++;
                     continue;
                 }
@@ -732,6 +770,7 @@ void CArcturusFrame::RunBattleEvent(int line, std::stack<int>* ifStack, std::sta
                 ifStack->push(ParseCompare(lines->GetLine(line).c_str(), &pos));
                 if (ifStack->top() == 0)
                 {
+                    // BUG-BEV-008: skip blank lines inside skipped elseif blocks.
                     line++;
                     tok.Split(lines->GetLine(line));
                     while (tok.size() == 0)
@@ -749,6 +788,11 @@ void CArcturusFrame::RunBattleEvent(int line, std::stack<int>* ifStack, std::sta
                             depth--;
                         line++;
                         tok.Split(lines->GetLine(line));
+                        while (tok.size() == 0)
+                        {
+                            line++;
+                            tok.Split(lines->GetLine(line));
+                        }
                         tok.ToLower();
                     }
                     line--;
@@ -827,11 +871,15 @@ void CArcturusFrame::RunBattleEvent(int line, std::stack<int>* ifStack, std::sta
             }
             else if (tok[0] == "warp")
             {
-                if (tok.size() == 2)
+                // BUG-BEV-001: warp checked for 2 words and read coordinates from words 1 and 2 instead of 2 and 3.
+                if (tok.size() == 4 || tok.size() == 5)
                 {
                     CBattleActor* who = g_session.FindBattleObject(tok[1]);
                     if (who)
-                        who->Message(0, 0x272B, tok.GetInt(1), tok.GetInt(2), g_partyY);
+                    {
+                        int y = (tok.size() == 5) ? tok.GetInt(4) : -1;
+                        who->Message(0, 0x272B, tok.GetInt(2), tok.GetInt(3), y);
+                    }
                 }
                 else
                     ShowError("\xb9\xae\xb9\xfd\xbf\xc0\xb7\xf9:warp");
@@ -946,7 +994,8 @@ void CArcturusFrame::RunBattleEvent(int line, std::stack<int>* ifStack, std::sta
                 else if (tok[0] == "shout")
                     m_messageStyle = 1;
                 else if (tok[0] == "ear")
-                    m_messageStyle = 2;
+                    // BUG-RSA-018: `ear` is drawn like `monologue`.
+                    m_messageStyle = 3;
                 else if (tok[0] == "monologue")
                     m_messageStyle = 2;
                 else
@@ -1022,15 +1071,22 @@ void CArcturusFrame::RunBattleEvent(int line, std::stack<int>* ifStack, std::sta
             }
             else if (tok[0] == "getitem")
             {
-                // Bug: an unknown key gives id -1 here.
+                // BUG-BEV-007: getitem with fewer than 2 words or an unknown item key used id -1 unchecked.
                 if (tok.size() < 2)
+                {
                     ShowError("\xb9\xae\xb9\xfd\xbf\xc0\xb7\xf9getitem");
+                    line++;
+                    continue;
+                }
+                int itemId = g_itemTable.FindKey(tok[1].c_str());
+                if (itemId < 0)
+                {
+                    line++;
+                    continue;
+                }
                 int count = 1;
+                m_980 = itemId;
 #if defined(ARC_FAMILY_2001)
-                // The 2001 family, as in its macro getitem, builds the
-                // message from the line's words with the literals as they
-                // are (no Translate, and its ITM has no m_name); FindKey is
-                // called for AddItem and again for m_980.
                 if (tok.size() > 2)
                 {
                     count = tok.GetInt(2);
@@ -1039,13 +1095,8 @@ void CArcturusFrame::RunBattleEvent(int line, std::stack<int>* ifStack, std::sta
                 }
                 else
                     m_message = tok[1] + std::string(" \xc8\xb9\xb5\xe6    ");
-                g_session.AddItem(g_itemTable.FindKey(tok[1].c_str()), count);
-                m_980 = g_itemTable.FindKey(tok[1].c_str());
+                g_session.AddItem(itemId, count);
 #if defined(ARC_RELEASE_E3)
-                // E3 2001, as the macro getitem, then replaces the
-                // Korean message by an English one with the
-                // item's English name, and "a" or "an" for one item. The
-                // name is destroyed before the message state is set.
                 {
                     std::string name = g_itemTable.m_names[m_980].name2;
                     if (count > 1)
@@ -1057,7 +1108,6 @@ void CArcturusFrame::RunBattleEvent(int line, std::stack<int>* ifStack, std::sta
                 }
 #endif
 #else
-                m_980 = g_itemTable.FindKey(tok[1].c_str());
                 if (tok.size() > 2)
                 {
                     count = tok.GetInt(2);
@@ -1129,8 +1179,7 @@ void CArcturusFrame::RunBattleEvent(int line, std::stack<int>* ifStack, std::sta
                     m_headerFlick = abs(tok.GetInt(1));
                 else if (tok[1] == "quake")
                 {
-                    // Bug: word 4 is read when there are only
-                    // three or four words.
+                    // BUG-BEV-002: sysex quake word-count checks were off by one, reading past tok on 3-4 word lines.
                     m_fxMode = 4;
                     if (tok.size() < 3)
                     {
@@ -1140,15 +1189,15 @@ void CArcturusFrame::RunBattleEvent(int line, std::stack<int>* ifStack, std::sta
                     }
                     else if (tok.size() < 4)
                     {
-                        m_quakeAxis = 0;
+                        m_quakeAxis = tok.GetInt(2);
                         m_quakeScale = 1.0f;
-                        m_quakeTime = tok.GetInt(4);
+                        m_quakeTime = 200;
                     }
                     else if (tok.size() < 5)
                     {
-                        m_quakeAxis = 0;
+                        m_quakeAxis = tok.GetInt(2);
                         m_quakeScale = tok.GetInt(3) / 100.0f;
-                        m_quakeTime = tok.GetInt(4);
+                        m_quakeTime = 200;
                     }
                     else
                     {
@@ -1182,11 +1231,10 @@ void CArcturusFrame::RunBattleEvent(int line, std::stack<int>* ifStack, std::sta
                     }
                     else
                     {
-                        // Bug: the time is read with six words
-                        // (one past the end) instead of seven.
+                        // BUG-BEV-003: sysex crowd read word 6 when tok.size() == 6 instead of 7.
                         m_crowdType[pos] = type;
                         m_crowdText[pos] = tok[5];
-                        if (tok.size() == 6)
+                        if (tok.size() == 7)
                             m_crowdTime[pos] = tok.GetInt(6);
                         else
                             m_crowdTime[pos] = 100;
@@ -1257,9 +1305,12 @@ void CArcturusFrame::RunBattleEvent(int line, std::stack<int>* ifStack, std::sta
             }
             else if (tok[0] == "intrudeplayer")
             {
-                // Bug: the full-party error does not stop the command.
+                // BUG-BEV-011: intrudeplayer continued after reporting the full-party error.
                 if (g_session.m_partySize >= 6 && !g_session.IsInParty(tok[1]))
+                {
                     ShowError("\xc0\xcc\xc0\xda\xb0\xa1 \xb3\xad\xc0\xd4\xc7\xcf\xb8\xe9 \xbe\xc8\xb5\xc8\xb4\xd9.");
+                    return;
+                }
                 if (tok.size() == 2)
                 {
                     if (g_session.FindBattleObject(tok[1]) == NULL)
@@ -1359,14 +1410,19 @@ void CArcturusFrame::RunBattleEvent(int line, std::stack<int>* ifStack, std::sta
                     {
                         int index = obj->m_slot;
                         int state = tok.GetInt(2);
-                        // Bug: an invalid id is reported but still used.
+                        // BUG-BEV-010: stateheal cleared an out-of-range bit after reporting Invalid stateId.
                         if (state > 7 || state < 0)
+                        {
                             ShowError("Invalid stateId");
-                        int bit = 1 << state;
-                        if (obj->m_isParty)
-                            g_session.SetStatus(&g_session.m_chars[g_session.m_party[index]], bit, 0);
+                        }
                         else
-                            g_session.SetEnemyStatus(&g_session.m_enemies[index], bit, 0);
+                        {
+                            int bit = 1 << state;
+                            if (obj->m_isParty)
+                                g_session.SetStatus(&g_session.m_chars[g_session.m_party[index]], bit, 0);
+                            else
+                                g_session.SetEnemyStatus(&g_session.m_enemies[index], bit, 0);
+                        }
                     }
                 }
                 else

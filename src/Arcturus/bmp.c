@@ -38,7 +38,8 @@ void *Bmp_Load(const char *path, int *out_width, int *out_height)
     if (stream == 0)
         return 0;
     stream->Read(hdr, 14);
-    if (memcmp("header", "bm", 2) == 0) {
+    /* BUG-LNCH-001: the BMP signature check compares two literals, not the header. */
+    if (memcmp(hdr, "BM", 2) != 0) {
         close_stream(stream);
         return 0;
     }
@@ -120,7 +121,8 @@ void *Bmp_Load(const char *path, int *out_width, int *out_height)
     if (stream == 0)
         return 0;
     stream->Read(hdr, 14);
-    if (memcmp("header", "bm", 2) == 0) {
+    /* BUG-LNCH-001: the BMP signature check compares two literals, not the header. */
+    if (memcmp(hdr, "BM", 2) != 0) {
         close_stream(stream);
         return 0;
     }

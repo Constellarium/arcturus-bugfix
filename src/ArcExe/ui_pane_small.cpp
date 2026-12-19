@@ -64,6 +64,8 @@ void CArcturusFrame::UpdateMenu()
         m_desktop->Draw2d(m_rc);
         m_rc->Unlock();
     }
+    // BUG-UI-006: clear the depth buffer before the field menu's 3D pass so stale field depth cannot mask menu sprites.
+    m_rc->Clear(0);
     if (m_rc->BeginScene())
     {
         m_desktop->Draw3d(m_rc);

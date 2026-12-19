@@ -378,8 +378,16 @@ void CPlayer::Message(CActor* sender, int msg, int a, int b, int c)
             m_groundY = GetWorld()->GetGroundHeight(&m_pos);
             m_pos.y = m_groundY;
         }
-        // Bug: the records are dropped without being deleted.
-        m_trail.erase(m_trail.begin(), m_trail.end());
+        // BUG-FIELD-009: delete trail records before clearing the list.
+        {
+            std::list<CTrail*>::iterator it = m_trail.begin();
+            while (it != m_trail.end())
+            {
+                delete *it;
+                it++;
+            }
+            m_trail.erase(m_trail.begin(), m_trail.end());
+        }
         if (m_follower)
             m_follower->Message(sender, 3, a, b, c);
         break;
@@ -581,7 +589,8 @@ int CPlayer::StateStep(int state)
         inc = 1.0f;
     else if (diff > -45.0f)
         inc = 3.0f;
-    else if (diff > 100.0f)   // BUG-FIELD-001: -100 was meant
+    // BUG-FIELD-001: the player turns faster one way than the other.
+    else if (diff < -100.0f)
         inc = 7.0f;
     else
         inc = 15.0f;
@@ -792,7 +801,16 @@ bool CPartyPlayer::Update()
     {
         m_visible = 0;
         m_pos = m_leader->m_pos;
-        m_leader->m_trail.erase(m_leader->m_trail.begin(), m_leader->m_trail.end());
+        // BUG-FIELD-009: delete leader trail records before clearing the list.
+        {
+            std::list<CTrail*>::iterator it = m_leader->m_trail.begin();
+            while (it != m_leader->m_trail.end())
+            {
+                delete *it;
+                it++;
+            }
+            m_leader->m_trail.erase(m_leader->m_trail.begin(), m_leader->m_trail.end());
+        }
         return true;
     }
 
@@ -925,8 +943,9 @@ void CPartyPlayer::Animate()
         m_baseAction = 0;
         m_action = m_baseAction + octant;
         d = (int)(m_targetFacing - m_facing);
+        // BUG-FIELD-002: followers pick the wrong head-turn frame.
         if (d >= 180)
-            d -= 180;   // BUG-FIELD-002: 360 was meant
+            d -= 360;
         if (d < -180)
             d += 360;
         if (d > 45)
@@ -965,8 +984,16 @@ void CPartyPlayer::Message(CActor* sender, int msg, int a, int b, int c)
         b += cos(DegToRad(m_rot.y)) * 0.8f;
         m_pos.x = (float)a;
         m_pos.z = (float)b;
-        // Bug: the records are dropped without being deleted.
-        m_trail.erase(m_trail.begin(), m_trail.end());
+        // BUG-FIELD-009: delete trail records before clearing the list.
+        {
+            std::list<CTrail*>::iterator it = m_trail.begin();
+            while (it != m_trail.end())
+            {
+                delete *it;
+                it++;
+            }
+            m_trail.erase(m_trail.begin(), m_trail.end());
+        }
         if (c != -1)
         {
             m_pos.y = (float)c;

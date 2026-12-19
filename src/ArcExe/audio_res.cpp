@@ -18,11 +18,10 @@ void __fastcall PlayWave(const char* name)
     if (!g_useSound)
         return;
 
-    // Bug: the manager returns 0 when the file does not exist
-    // (and dynamic_cast returns 0 when the name is not a .wav). The
-    // result is not checked, so Play reads through a NULL pointer.
+    // BUG-AUD-003: playing a sound whose file is missing reads through a NULL pointer.
     CWave* wave = dynamic_cast<CWave*>(GetResMgr()->Get(name));
-    wave->Play();
+    if (wave)
+        wave->Play();
 }
 
 IMPLEMENT_RESOURCE(CWave, "wav", "wav\\")
@@ -102,15 +101,17 @@ bool CWave::LoadFile(const char* name)
     DWORD dwId = *(DWORD*)cursor;
     cursor += 4;
 
-    // Bug: this exit and the two below leave buf allocated.
+    // BUG-AUD-001: the error exits leave buf allocated.
     if (dwRiff != mmioFOURCC('R', 'I', 'F', 'F'))
     {
         ShowError("Not Even RIFF");
+        delete[] buf;
         return false;
     }
     if (dwId != mmioFOURCC('W', 'A', 'V', 'E'))
     {
         ShowError("Not a WAV");
+        delete[] buf;
         return false;
     }
 
@@ -132,6 +133,7 @@ bool CWave::LoadFile(const char* name)
                 if (length < 0xE)
                 {
                     ShowError("Not a WAV");
+                    delete[] buf;
                     return false;
                 }
                 format = cursor;
@@ -153,15 +155,26 @@ bool CWave::LoadFile(const char* name)
         cursor += (length + 1) & ~1;
     }
 
-    // Bug: a file without a "fmt " or "data" chunk
-    // also ends up here, and the voice set is created from null pointers.
+    // BUG-AUD-001: a file without a "fmt " or "data" chunk creates the voice set
+    // from null pointers.
 found:
+    if (!format || !data || !dataSize)
+    {
+        delete[] buf;
+        return false;
+    }
     m_voices = new CVoiceSet;
-    // Bug: the result of Create is ignored. When DirectSound
-    // refuses the format the sound still counts as loaded.
-    m_voices->Create(dataSize, data, format);
+    // BUG-AUD-002: the result of Create is ignored, so a refused format still counts as loaded.
+    if (!m_voices->Create(dataSize, data, format))
+    {
+        delete m_voices;
+        m_voices = 0;
+        delete[] buf;
+        return false;
+    }
     m_18 = 0;
-    delete buf;
+    // BUG-AUD-001: buf is an array, so it needs delete[].
+    delete[] buf;
     buf = 0;
     return true;
 }

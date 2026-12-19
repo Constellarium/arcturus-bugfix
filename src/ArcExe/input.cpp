@@ -208,9 +208,8 @@ void CJoyPad::Poll()
 
     for (int i = 0; i < 6; i++)
     {
-        // Bug: the mask is i + 1 (1, 2, 3, 4, 5, 6) instead of
-        // 1 << i, so only pad buttons 1-3 are read. Kept as shipped.
-        if (m_info.dwButtons & (i + 1))
+        // BUG-INPUT-001: the game-pad button mask uses i + 1 instead of 1 << i.
+        if (m_info.dwButtons & (1 << i))
             m_raw[BUTTON_ACTION0 + i] = 1;
         else
             m_raw[BUTTON_ACTION0 + i] = 0;
@@ -412,6 +411,10 @@ void CMouse::Release()
 
 void CMouse::Poll()
 {
+    // BUG-INPUT-006: skip polling if mouse initialization failed and left m_device null.
+    if (!m_device)
+        return;
+
     int finished = 0;
     int press[2];
     HRESULT hr;

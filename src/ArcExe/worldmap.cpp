@@ -58,7 +58,6 @@ int g_worldMapCount;
 
 // Read worldmap.txt into g_worldMapPoints. The result of Open
 // is not checked: a missing file gives no locations.
-// Bug: there is no check against the 300 records.
 bool __fastcall LoadWorldMap(const char* name)
 {
     CTokenizer tokens;
@@ -77,6 +76,9 @@ bool __fastcall LoadWorldMap(const char* name)
         tokens.ReadLine(src);
         if (tokens.size())
         {
+            // BUG-WMAP-001: the location loader has no bound on the 300 records.
+            if (g_worldMapCount >= 300)
+                break;
             g_worldMapPoints[g_worldMapCount].name = tokens[0];
             g_worldMapPoints[g_worldMapCount].x = tokens.GetInt(1);
             g_worldMapPoints[g_worldMapCount].y = tokens.GetInt(2);
@@ -91,7 +93,8 @@ bool __fastcall LoadWorldMap(const char* name)
             g_worldMapCount++;
         }
     }
-    delete contents;
+    // BUG-MEM-001: an array is freed with scalar delete.
+    delete[] contents;
 #if !defined(ARC_FAMILY_2001)
     // The 2001 family does not store NULL after the delete.
     contents = 0;
@@ -106,8 +109,8 @@ void ClearWorldMapPoints()
 }
 
 // Make the location `name` visible.
-// Bug: no check for a full list or for a location that is
-// already visible.
+bool __fastcall IsWorldMapPointVisible(int index);
+
 void __fastcall AddWorldMapPoint(std::string name)
 {
     int index = -1;
@@ -125,6 +128,9 @@ void __fastcall AddWorldMapPoint(std::string name)
         ShowError(name.c_str());
         return;
     }
+    // BUG-WMAP-002: addworldmappoint checks neither for a full list nor for duplicates.
+    if (IsWorldMapPointVisible(index) || g_worldMapVisibleCount >= 300)
+        return;
     g_worldMapVisible[g_worldMapVisibleCount] = index;
     g_worldMapVisibleCount++;
 }
@@ -209,9 +215,17 @@ void CWorldMapFrame::Begin()
         sumX += g_worldMapPoints[idx].x;
         sumY += g_worldMapPoints[idx].y;
     }
-    // Bug: divides by zero when no location is visible.
-    sumX /= g_worldMapVisibleCount;
-    sumY /= g_worldMapVisibleCount;
+    // BUG-WMAP-003: the map screen divides by zero when no location is visible.
+    if (g_worldMapVisibleCount > 0)
+    {
+        sumX /= g_worldMapVisibleCount;
+        sumY /= g_worldMapVisibleCount;
+    }
+    else
+    {
+        sumX = 640;
+        sumY = 512;
+    }
 
     m_scrollX = sumX - m_rc->m_width / 2;
     m_scrollY = sumY - m_rc->m_height / 2;
@@ -477,12 +491,12 @@ void CWorldMapFrame::CheckScreenshot()
 }
 
 // Free the 16 map tiles.
-// Bug: C3dFrame::End is not called, so the renderer from Begin
-// is never deleted.
 void CWorldMapFrame::End()
 {
     for (int i = 0; i < 16; i++)
         g_textures.Destroy(s_tiles[i]);
+    // BUG-WMAP-004: leaving the map screen does not call C3dFrame::End.
+    C3dFrame::End();
 }
 
 // The "quit the game?" picture with its two buttons, the same

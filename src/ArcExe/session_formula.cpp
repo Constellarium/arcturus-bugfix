@@ -114,8 +114,8 @@ void CSession::UseItem(int srcIndex, int srcIsPlayer, int dstIndex, int dstIsPla
             UseItemPartyToAllEnemies(srcIndex, item);
             break;
         case 4:
-            // Bug: m_destX is passed for both coordinates.
-            UseItemPartyToArea(srcIndex, item, posInfo(userObj->m_destX, userObj->m_destX));
+            // BUG-BATTLE-023: an area item gets the x coordinate twice.
+            UseItemPartyToArea(srcIndex, item, posInfo(userObj->m_destX, userObj->m_destZ));
             break;
         case 5:
             UseItemPartyToUnspecified(srcIndex, item);

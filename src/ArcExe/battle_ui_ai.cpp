@@ -346,7 +346,9 @@ void CMenuTable::InsertRow(int menuId, const char* text, char hotkey,
         if (m_menus[i].m_id == menuId)
             break;
     }
-    // Bug: no check for i == menuCount.
+    // BUG-UI-003: InsertRow did not check that menuId was found.
+    if (i == menuCount)
+        return;
 
     int j;
     int numRows = m_menus[i].m_rows.size();
@@ -370,8 +372,9 @@ void CMenuTable::ReplaceRow(int menuId, const char* text, char hotkey,
         if (m_menus[i].m_id == menuId)
             break;
     }
-    // Bug: no check for i == menuCount, nor below for
-    // j == numRows (then end() is erased).
+    // BUG-UI-003: ReplaceRow did not check that menuId or row index was found.
+    if (i == menuCount)
+        return;
 
     int j;
     int numRows = m_menus[i].m_rows.size();
@@ -380,7 +383,8 @@ void CMenuTable::ReplaceRow(int menuId, const char* text, char hotkey,
         if (m_menus[i].m_rows[j].m_index == index)
             break;
     }
-    m_menus[i].m_rows.erase(&m_menus[i].m_rows[j]);
+    if (j < numRows)
+        m_menus[i].m_rows.erase(&m_menus[i].m_rows[j]);
 
 #if defined(ARC_RELEASE_CHINA)
     // China builds the row in a temporary and copies it into newRow.

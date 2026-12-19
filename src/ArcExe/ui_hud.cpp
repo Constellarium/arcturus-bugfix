@@ -324,10 +324,14 @@ void DrawFontNumberRight(CRC* rc, int x, int y, int value, int set)
 // action 12) and a sign (action 2) 5 pixels after x. A minus sign
 // becomes frame 'a' - '0' (49).
 //
-// Bug: the advance after each character is read from the
-// ten-entry digit table with the character as index, so after the minus
-// sign it reads past the table (into the string pool), and the digits
-// after it land far to the right. Reproduced.
+// BUG-UI-004: battle-number advance after a minus sign read out of bounds of g_battleDigitAdvance[10].
+static int GetBattleDigitAdvance(char ch)
+{
+    if (ch >= '0' && ch <= '9')
+        return g_battleDigitAdvance[ch - '0'];
+    return 14;
+}
+
 void DrawBattleNumber(CRC* rc, int x, int y, int value)
 {
     char buf[80];
@@ -341,13 +345,12 @@ void DrawBattleNumber(CRC* rc, int x, int y, int value)
     for (i = 0; i < strlen(buf); i++)
     {
         rc->DrawAct(x, y, act, spr, 12, buf[i] - '0', 1.0f, 0, -1, 1);
-        x += g_battleDigitAdvance[buf[i] - '0'] - 2;
+        x += GetBattleDigitAdvance(buf[i]) - 2;
     }
     rc->DrawAct(x + 5, y, act, spr, 2, 0, 1.0f, 0, -1, 1);
 }
 
 // the same without the sign, in action 9 + style.
-// The same bug as above.
 void DrawBattleDigits(CRC* rc, int x, int y, int value, int style)
 {
     char buf[80];
@@ -361,13 +364,11 @@ void DrawBattleDigits(CRC* rc, int x, int y, int value, int style)
     for (i = 0; i < strlen(buf); i++)
     {
         rc->DrawAct(x, y, act, spr, style + 9, buf[i] - '0', 1.0f, 0, -1, 1);
-        x += g_battleDigitAdvance[buf[i] - '0'] - 5;
+        x += GetBattleDigitAdvance(buf[i]) - 5;
     }
 }
 
-// the same, ending at x (right-aligned). The width loop runs
-// before the minus sign is replaced, so it reads the sign's advance
-// from the system table in front (index -3). The same bug as above.
+// the same, ending at x (right-aligned).
 void DrawBattleDigitsRight(CRC* rc, int x, int y, int value, int style)
 {
     char buf[80];
@@ -377,13 +378,13 @@ void DrawBattleDigitsRight(CRC* rc, int x, int y, int value, int style)
 
     itoa(value, buf, 10);
     for (i = 0; i < strlen(buf); i++)
-        x -= g_battleDigitAdvance[buf[i] - '0'] - 5;
+        x -= GetBattleDigitAdvance(buf[i]) - 5;
     if (buf[0] == '-')
         buf[0] = 'a';
     for (i = 0; i < strlen(buf); i++)
     {
         rc->DrawAct(x, y, act, spr, style + 9, buf[i] - '0', 1.0f, 0, -1, 1);
-        x += g_battleDigitAdvance[buf[i] - '0'] - 5;
+        x += GetBattleDigitAdvance(buf[i]) - 5;
     }
 }
 
@@ -587,19 +588,23 @@ void DrawCursorAct8(CRC* rc, int x, int y)
                 8, s_frame, 1.0f, 0, 0xFFFFFFFF, 1);
 }
 
-// the mouse cursor, action 2 of system/cursors.act.
-// Bug: s_frame is wrapped here but never advanced, here or
-// anywhere else, so the cursor always shows frame 0.
+// BUG-UI-005: the mouse cursor frame counter was wrapped but never advanced.
 void DrawCursor(CRC* rc, int x, int y)
 {
     static int s_frame = 0; // 00E2D0E4
+    static int s_delay = 0;
     CActRes* act = (CActRes*)GetResMgr()->Get("system/cursors.act");
 
+    if (s_delay++ >= 3)
+    {
+        s_delay = 0;
+        s_frame++;
+        if (s_frame > act->GetFrameCount(2) - 1)
+            s_frame = 0;
+    }
     rc->DrawAct(x, y, act,
                 (CSprRes*)GetResMgr()->Get("system/cursors.spr"),
                 2, s_frame, 1.0f, 0, 0xFFFFFFFF, 1);
-    if (s_frame > act->GetFrameCount(2) - 1)
-        s_frame = 0;
 }
 
 // the message window frame from system/dlgFrame, frames 0-8 of

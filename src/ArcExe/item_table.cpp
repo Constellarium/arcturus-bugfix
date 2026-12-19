@@ -203,6 +203,9 @@ int CItemTable::Load(const char* name)
         src.getline(text, 2048);
         tz.Split(std::string(text));
         if (tz.size()) {
+        // BUG-ITEM-007: ignore tags past the last #end and bound word scans.
+        if (cur >= m_nameCount)
+            continue;
         if (tz[0] == "#item") {
             m_names[cur].name = "";
             m_names[cur].name2 = "";
@@ -215,11 +218,12 @@ int CItemTable::Load(const char* name)
                 if (nameNo > 1) {
                     m_names[cur].category = atoi(tz[k].c_str());
                     k++;
-                    m_names[cur].key += tz[k];
+                    if (k < (int)tz.size())
+                        m_names[cur].key += tz[k];
                 }
-                if (tz[k] == "<") {
+                if (k < (int)tz.size() && tz[k] == "<") {
                     k++;
-                    while (tz[k] != ">") {
+                    while (k < (int)tz.size() && tz[k] != ">") {
                         if (nameNo == 0) {
                             if (m_names[cur].name != "")
                                 m_names[cur].name += " ";
@@ -231,7 +235,7 @@ int CItemTable::Load(const char* name)
                         }
                         k++;
                     }
-                    if (tz[k] == ">")
+                    if (k < (int)tz.size() && tz[k] == ">")
                         nameNo++;
                 }
                 k++;
@@ -285,7 +289,7 @@ int CItemTable::Load(const char* name)
             }
             level = atoi(&tz[0][1]);
         } else if (tz[0] == "#type") {
-            tval = atoi(tz[1].c_str());
+            tval = tz.size() < 2 ? 14 : atoi(tz[1].c_str());
             if (level == 0) {
                 if (tz.size() < 2)
                     m_records[cur].type = 14;
@@ -375,44 +379,48 @@ int CItemTable::Load(const char* name)
             }
             }
         } else if (tz[0] == "#magicskillname") {
-            if (tz[1] == "\xbe\xf8\xc0\xbd") {
-                // "none": no linked skill or spell.
-            } else if (g_skillTable.Exists(tz[1].c_str())) {
-                m_records[cur].linkKind = 0;
-                m_records[cur].link1 = g_skillTable.Find(tz[1].c_str());
-            } else {
-                m_records[cur].linkKind = 1;
-                m_records[cur].link1 = g_magicTable.Find(tz[1].c_str());
+            // BUG-ITEM-007: check word count before reading tz[1].
+            if (tz.size() >= 2) {
+                if (tz[1] == "\xbe\xf8\xc0\xbd") {
+                    // "none": no linked skill or spell.
+                } else if (g_skillTable.Exists(tz[1].c_str())) {
+                    m_records[cur].linkKind = 0;
+                    m_records[cur].link1 = g_skillTable.Find(tz[1].c_str());
+                } else {
+                    m_records[cur].linkKind = 1;
+                    m_records[cur].link1 = g_magicTable.Find(tz[1].c_str());
+                }
             }
         } else if (tz[0] == "#magicskillname2") {
             // Bug: linkKind is shared by both links.
-            if (tz[1] == "\xbe\xf8\xc0\xbd") {
-                // "none": no linked skill or spell.
-            } else if (g_skillTable.Exists(tz[1].c_str())) {
-                m_records[cur].linkKind = 0;
-                m_records[cur].link2 = g_skillTable.Find(tz[1].c_str());
-            } else {
-                m_records[cur].linkKind = 1;
-                m_records[cur].link2 = g_magicTable.Find(tz[1].c_str());
+            if (tz.size() >= 2) {
+                if (tz[1] == "\xbe\xf8\xc0\xbd") {
+                    // "none": no linked skill or spell.
+                } else if (g_skillTable.Exists(tz[1].c_str())) {
+                    m_records[cur].linkKind = 0;
+                    m_records[cur].link2 = g_skillTable.Find(tz[1].c_str());
+                } else {
+                    m_records[cur].linkKind = 1;
+                    m_records[cur].link2 = g_magicTable.Find(tz[1].c_str());
+                }
             }
         } else {
             // An unknown tag shows the line's first word.
             if (tz[0][0] == '#')
                 ShowError(tz[0].c_str());
-            // A diary text line, as in the monster loader: the last
-            // character (the '\r' of a CR LF file) is cut, then the
-            // translated line and a space are added to the page.
+            // BUG-ITEM-007: only strip a trailing '\r' so LF-only diary lines keep their last character.
 #if defined(ARC_FAMILY_2001)
-            // The 2001 family, as in its monster loader, appends the raw line
-            // and its last character becomes the space.
-            pageText = pageText + std::string(text);
-            pageText.replace(pageText.length() - 1, 1, " ");
+            std::string raw(text);
+            if (!raw.empty() && raw[raw.length() - 1] == '\r')
+                raw.erase(raw.length() - 1, 1);
+            pageText = pageText + raw + " ";
 #else
             bytes = strlen(text);
-            text[bytes - 1] = 0;
+            if (bytes > 0 && text[bytes - 1] == '\r')
+                text[bytes - 1] = 0;
             Translate(text, tables[0], tables[1]);
             pageText = pageText + m_text;
-            pageText.replace(pageText.length(), 1, " ");
+            pageText += " ";
 #endif
         }
         }
@@ -582,6 +590,11 @@ int CItemTable::Load(const char* name)
             m_items[iItem] = new ITMEvent;
             ((ITMEvent*)m_items[iItem])->m_p0 = m_records[iItem].params[0];
             break;
+        // BUG-ITEM-005: an item type outside 0-14 left m_items[iItem] uninitialized.
+        default:
+            ShowError(m_records[iItem].key.c_str());
+            m_items[iItem] = new ITMEvent;
+            break;
         }
         m_items[iItem]->m_key = m_records[iItem].key;
 #if !defined(ARC_FAMILY_2001)
@@ -679,7 +692,6 @@ int CItemTable::IsAcc2Kind(int item)
     return 0;
 }
 
-// Bug: only ten of the eleven parameters are reset.
 void CItemLevel::Reset()
 {
     m_item = -1;
@@ -687,7 +699,8 @@ void CItemLevel::Reset()
     m_type = -1;
     m_price = -1;
     m_supplyVolume = -1;
-    for (int i = 0; i < 10; i++)
+    // BUG-ITEM-004: the eleventh parameter is never reset.
+    for (int i = 0; i < 11; i++)
         m_params[i] = -1;
 }
 
@@ -695,7 +708,8 @@ void CItemLevel::Reset()
 int CItemLevel::HasOverride()
 {
     int r = 0;
-    for (int i = 0; i < 10; i++) {
+    // BUG-ITEM-004: the eleventh override is never checked.
+    for (int i = 0; i < 11; i++) {
         r = m_params[i] != -1;
         if (r)
             return r;

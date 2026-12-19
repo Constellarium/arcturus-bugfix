@@ -171,7 +171,8 @@ int __fastcall ExpByLevelGap(int memberLevel, int enemyLevel, int exp)
 // character id instead of the level, so it never matches.
 int __fastcall SkillsAt1(int charId, int level)
 {
-    switch (charId)
+    // BUG-BATTLE-005: the results screen compares charId instead of level.
+    switch (level)
     {
     case 8:
         return 0x61;
@@ -183,10 +184,10 @@ int __fastcall SkillsAt1(int charId, int level)
     return 0;
 }
 
-// Character 2 and 11 (bug, as above).
 int __fastcall SkillsAt2(int charId, int level)
 {
-    switch (charId)
+    // BUG-BATTLE-005: the results screen compares charId instead of level.
+    switch (level)
     {
     case 3:
         return 0x65;
@@ -196,10 +197,10 @@ int __fastcall SkillsAt2(int charId, int level)
     return 0;
 }
 
-// Character 4 (bug, as above).
 int __fastcall SkillsAt4(int charId, int level)
 {
-    switch (charId)
+    // BUG-BATTLE-005: the results screen compares charId instead of level.
+    switch (level)
     {
     case 5:
         return 0x67;
@@ -849,9 +850,9 @@ void CArcturusFrame::UpdateResults()
                         else
                         {
                             s_expGain[i] = ExpByLevelGap(g_session.m_chars[g_battleTotals.m_party[i]].m_level, g_battleTotals.m_enemyLevel, g_battleTotals.m_exp / 2);
-                            // Bug: the earring adds f(T), not a second f(T/2).
                             if (g_itemTable.GetItem(g_session.m_chars[g_battleTotals.m_party[i]].GetNeck())->m_key == "\xbd\xba\xc5\xe6\xc0\xcc\xbe\xee\xb8\xb5")
-                                s_expGain[i] += ExpByLevelGap(g_session.m_chars[g_battleTotals.m_party[i]].m_level, g_battleTotals.m_enemyLevel, g_battleTotals.m_exp);
+                                // BUG-BATTLE-034: the Stone Earring adds the whole battle EXP.
+                                s_expGain[i] += ExpByLevelGap(g_session.m_chars[g_battleTotals.m_party[i]].m_level, g_battleTotals.m_enemyLevel, g_battleTotals.m_exp / 2);
                         }
                         g_session.m_chars[g_battleTotals.m_party[i]].SetExp(g_session.m_chars[g_battleTotals.m_party[i]].GetExp() + s_expGain[i]);
                         if (s_oldLevel[i] == g_session.m_chars[g_battleTotals.m_party[i]].m_level)
@@ -867,9 +868,11 @@ void CArcturusFrame::UpdateResults()
                     else
                     {
                         s_mvp[i] = 0;
-                        s_expGain[i] = ExpByLevelGap(g_session.m_chars[g_battleTotals.m_party[i]].m_level, g_battleTotals.m_enemyLevel, g_battleTotals.m_exp / 2 / (g_battleTotals.m_partySize - 1));
+                        // BUG-BATTLE-030: an MVP stop with a one-member party divides by zero.
+                        int shareExp = g_battleTotals.m_partySize > 1 ? (g_battleTotals.m_exp / 2 / (g_battleTotals.m_partySize - 1)) : g_battleTotals.m_exp;
+                        s_expGain[i] = ExpByLevelGap(g_session.m_chars[g_battleTotals.m_party[i]].m_level, g_battleTotals.m_enemyLevel, shareExp);
                         if (g_itemTable.GetItem(g_session.m_chars[g_battleTotals.m_party[i]].GetNeck())->m_key == "\xbd\xba\xc5\xe6\xc0\xcc\xbe\xee\xb8\xb5")
-                            s_expGain[i] += ExpByLevelGap(g_session.m_chars[g_battleTotals.m_party[i]].m_level, g_battleTotals.m_enemyLevel, g_battleTotals.m_exp / 2 / (g_battleTotals.m_partySize - 1));
+                            s_expGain[i] += ExpByLevelGap(g_session.m_chars[g_battleTotals.m_party[i]].m_level, g_battleTotals.m_enemyLevel, shareExp);
                         g_session.m_chars[g_battleTotals.m_party[i]].SetExp(g_session.m_chars[g_battleTotals.m_party[i]].GetExp() + s_expGain[i]);
                         if (s_oldLevel[i] == g_session.m_chars[g_battleTotals.m_party[i]].m_level)
                         {
@@ -886,9 +889,9 @@ void CArcturusFrame::UpdateResults()
                 {
                     // Equal shares.
                     s_expGain[i] = ExpByLevelGap(g_session.m_chars[g_battleTotals.m_party[i]].m_level, g_battleTotals.m_enemyLevel, g_battleTotals.m_exp) / g_battleTotals.m_partySize;
-                    // Bug: the earring adds f(T), not a second f(T)/N.
                     if (g_itemTable.GetItem(g_session.m_chars[g_battleTotals.m_party[i]].GetNeck())->m_key == "\xbd\xba\xc5\xe6\xc0\xcc\xbe\xee\xb8\xb5")
-                        s_expGain[i] += ExpByLevelGap(g_session.m_chars[g_battleTotals.m_party[i]].m_level, g_battleTotals.m_enemyLevel, g_battleTotals.m_exp);
+                        // BUG-BATTLE-034: the Stone Earring adds the whole battle EXP.
+                        s_expGain[i] += ExpByLevelGap(g_session.m_chars[g_battleTotals.m_party[i]].m_level, g_battleTotals.m_enemyLevel, g_battleTotals.m_exp) / g_battleTotals.m_partySize;
                     g_session.m_chars[g_battleTotals.m_party[i]].SetExp(g_session.m_chars[g_battleTotals.m_party[i]].GetExp() + s_expGain[i]);
                     if (s_oldLevel[i] == g_session.m_chars[g_battleTotals.m_party[i]].m_level)
                     {
@@ -1867,8 +1870,9 @@ void CArcturusFrame::UpdateResults()
         }
         if (s_skillPhase && s_skillShown)
         {
-            // "<name> <skill> learned", one member after the other.
+            // BUG-BATTLE-035: the skill-learned notice draws an unset text buffer.
             char msg[0x80];
+            msg[0] = 0;
             if (s_skillIndex != -1)
             {
                 if (s_newSkill[s_skillIndex] > 0)
@@ -1956,15 +1960,18 @@ void CArcturusFrame::UpdateResults()
                     }
                 }
             }
-            if (m_rc->BeginScene())
+            if (msg[0] != 0)
             {
-                DrawFrameRow(m_rc, m_rc->m_width / 2 - GetStringWidth(msg) / 40 * 20 - 0x14, top + 0xC8, GetStringWidth(msg) / 40, 0, -1);
-                m_rc->EndScene();
-            }
-            if (m_rc->Lock())
-            {
-                m_rc->DrawStringInv(m_rc->m_width / 2 - GetStringWidth(msg) / 40 * 20 - 0x14, top + 0xB4, msg, 0, 0xFF, 0xFF, 0xFF);
-                m_rc->Unlock();
+                if (m_rc->BeginScene())
+                {
+                    DrawFrameRow(m_rc, m_rc->m_width / 2 - GetStringWidth(msg) / 40 * 20 - 0x14, top + 0xC8, GetStringWidth(msg) / 40, 0, -1);
+                    m_rc->EndScene();
+                }
+                if (m_rc->Lock())
+                {
+                    m_rc->DrawStringInv(m_rc->m_width / 2 - GetStringWidth(msg) / 40 * 20 - 0x14, top + 0xB4, msg, 0, 0xFF, 0xFF, 0xFF);
+                    m_rc->Unlock();
+                }
             }
         }
         if (s_itemPhase)

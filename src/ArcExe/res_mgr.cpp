@@ -247,9 +247,12 @@ CRes* CResMgr::Get(const char* name)
     for (unsigned int i = 1; i < strlen(suffix); i++)
         extension += (char)tolower(suffix[i]);
 
+    // BUG-RES-021: look up the folder with find() and return 0 if CreateEmpty fails for an unknown extension.
+    std::map<std::string, std::string>::iterator folderIt = m_folders.find(extension);
     char dirName[256];
     strcpy(dirName, g_basePath);
-    strcat(dirName, m_folders[extension].c_str());
+    if (folderIt != m_folders.end())
+        strcat(dirName, folderIt->second.c_str());
     SetCurrentDir(dirName);
     if (!FileExists(lowerName))
     {
@@ -263,10 +266,9 @@ CRes* CResMgr::Get(const char* name)
         return 0;
     }
 
-    // Bug: CreateEmpty returns 0 for an extension nobody
-    // registered, and the Load call below then goes through a null
-    // pointer.
     CRes* object = CreateEmpty(extension);
+    if (!object)
+        return 0;
     // The result of Load is not checked.
     object->Load(lowerName);
     m_loaded.insert(std::pair<std::string, CRes*>(lowerName, object));
@@ -285,8 +287,8 @@ std::string CResMgr::FindName(CRes* res)
             return iter->first;
         iter++;
     }
-    // Bug: a std::string built from a null pointer.
-    return 0;
+    // BUG-RES-020: return an empty string instead of constructing std::string from NULL.
+    return "";
 }
 
 // Unlike FreeLoaded and EvictIdle, Free does not call Unload first.

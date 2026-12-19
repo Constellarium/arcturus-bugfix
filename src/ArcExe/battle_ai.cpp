@@ -371,27 +371,29 @@ void CSession::AiChooseSupport(int index, int isPlayer)
         }
     } else {
         for (int i = 0; i < 5 && m_enemies[index].m_abilityId[i] != -1; i++) {
+            // BUG-AI-003: enemy support choice reads records by slot number instead of ability id.
+            int abId = m_enemies[index].m_abilityId[i];
             if (m_enemies[index].m_isMagic[i]) {
-                if (g_magicTable.GetMagicTypeInfo(m_enemies[index].m_abilityId[i])->kind == 1) {
+                if (g_magicTable.GetMagicTypeInfo(abId)->kind == 1) {
                     heal[0] = 1;
                     heal[1] = i;
                 }
-                if (g_magicTable.GetMagicTypeInfo(i)->targetType == 3)
+                if (g_magicTable.GetMagicTypeInfo(abId)->targetType == 3)
                     t3[0] = 1;
-                if (g_magicTable.GetMagicTypeInfo(i)->targetType == 5)
+                if (g_magicTable.GetMagicTypeInfo(abId)->targetType == 5)
                     ty5[0] = 1;
-                if (g_magicTable.GetMagicTypeInfo(i)->stateBits)
+                if (g_magicTable.GetMagicTypeInfo(abId)->stateBits)
                     stat[0] = 1;
             } else {
-                if (g_skillTable.GetSkillTypeInfo(i)->classType == 2) {
+                if (g_skillTable.GetSkillTypeInfo(abId)->classType == 2) {
                     heal[0] = 1;
                     heal[1] = i;
                 }
-                if (g_skillTable.GetSkillTypeInfo(i)->targetType == 3)
+                if (g_skillTable.GetSkillTypeInfo(abId)->targetType == 3)
                     t3[0] = 1;
-                if (g_skillTable.GetSkillTypeInfo(i)->targetType == 5)
+                if (g_skillTable.GetSkillTypeInfo(abId)->targetType == 5)
                     ty5[0] = 1;
-                if (g_skillTable.GetSkillTypeInfo(i)->stateBits)
+                if (g_skillTable.GetSkillTypeInfo(abId)->stateBits)
                     stat[0] = 1;
             }
         }
@@ -574,9 +576,10 @@ void CSession::AiChooseAttack(int index, int isPlayer)
                         }
                     } else if ((g_skillTable.GetSkillTypeInfo(spl)->classType == 0
                                 || g_skillTable.GetSkillTypeInfo(spl)->classType == 1)
-                               && (g_skillTable.GetSkillTypeInfo(spl)->targetType != 0
-                                   || g_skillTable.GetSkillTypeInfo(spl)->targetType != 1
-                                   || g_skillTable.GetSkillTypeInfo(spl)->targetType != 4)) {
+                               // BUG-AI-004: enemy attack choice does not exclude area skills.
+                               && g_skillTable.GetSkillTypeInfo(spl)->targetType != 0
+                               && g_skillTable.GetSkillTypeInfo(spl)->targetType != 1
+                               && g_skillTable.GetSkillTypeInfo(spl)->targetType != 4) {
                         for (int j = 0; j < m_battlePartyCount; j++) {
                             if (m_chars[m_party[j]].m_battleObj
                                 && m_chars[m_party[j]].m_battleObj->m_state != BATTLE_STATE_DOWN) {
@@ -1219,20 +1222,20 @@ CBattleActor* CSession::UndeadPartyFighter()
 }
 
 // whom to heal - the fighter of the side (`isPlayer`) that is
-// up, below 80 % of its HP and has the least HP. The party loop compares
-// the HP of the enemy record with the same index instead (bug).
+// up, below 80 % of its HP and has the least HP.
 CBattleActor* CSession::HealTarget(int isPlayer)
 {
     CBattleActor* found = 0;
     int best = 100000;
     if (isPlayer) {
+        // BUG-AI-001: the party heal target is ranked by enemy HP.
         for (int j = 0; j < m_battlePartyCount; j++) {
             if (m_chars[m_party[j]].m_battleObj
                 && m_chars[m_party[j]].m_battleObj->m_state != BATTLE_STATE_DOWN
                 && m_chars[m_party[j]].m_hp < m_chars[m_party[j]].m_maxHp * 0.8
-                && m_enemies[j].m_hp < best) {
+                && m_chars[m_party[j]].m_hp < best) {
                 found = m_chars[m_party[j]].m_battleObj;
-                best = m_enemies[j].m_hp;
+                best = m_chars[m_party[j]].m_hp;
             }
         }
     } else {
@@ -1765,10 +1768,11 @@ void CSession::AiFlee(int index, int isPlayer)
             m_decision.m_action = 4;
         } else {
             CBattleActor* fighter = NearestPartyFighter(index, isPlayer);
+            // BUG-AI-002: fleeing enemies multiply the retreat vector by 0.0f and stand still.
             m_decision.m_x = m_enemies[index].m_battleObj->m_pos.x
-                           + (m_enemies[index].m_battleObj->m_pos.x - fighter->m_pos.x) * 0.0f;
+                           + (m_enemies[index].m_battleObj->m_pos.x - fighter->m_pos.x);
             m_decision.m_z = m_enemies[index].m_battleObj->m_pos.z
-                           + (m_enemies[index].m_battleObj->m_pos.z - fighter->m_pos.z) * 0.0f;
+                           + (m_enemies[index].m_battleObj->m_pos.z - fighter->m_pos.z);
             m_decision.m_action = 2;
         }
     }
@@ -1861,10 +1865,11 @@ void CSession::AiEmil(int index, int isPlayer)
         return;
     if (m_decision.m_id < 0) {
         CBattleActor* fighter = NearestPartyFighter(index, isPlayer);
+        // BUG-AI-002: retreating enemies multiply the retreat vector by 0.0f and stand still.
         m_decision.m_x = m_enemies[index].m_battleObj->m_pos.x
-                       + (m_enemies[index].m_battleObj->m_pos.x - fighter->m_pos.x) * 0.0f;
+                       + (m_enemies[index].m_battleObj->m_pos.x - fighter->m_pos.x);
         m_decision.m_z = m_enemies[index].m_battleObj->m_pos.z
-                       + (m_enemies[index].m_battleObj->m_pos.z - fighter->m_pos.z) * 0.0f;
+                       + (m_enemies[index].m_battleObj->m_pos.z - fighter->m_pos.z);
         m_decision.m_action = 2;
     } else {
         AiPickAbilityTarget(index, isPlayer);

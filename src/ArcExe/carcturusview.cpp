@@ -6,6 +6,7 @@
 
 
 #include "Common.h"
+#include <math.h>
 #include "ArcturusView.h"
 #include "ArcturusFrame.h"
 #include "3dContext.h"
@@ -195,9 +196,8 @@ void CArcturusView::UpdateCutscene()
         m_cur.yaw += step;
     }
 
-    // Bug: abs() is the integer one, so the gap is cut to an
-    // int before it is compared with the step.
-    if (abs(m_goal.distance - m_cur.distance) > m_distanceStep)
+    // BUG-CAM-002: use floating-point fabs() instead of integer abs() for distance and pitch steps.
+    if (fabs(m_goal.distance - m_cur.distance) > m_distanceStep)
     {
         if (m_goal.distance > m_cur.distance)
             move = m_distanceStep;
@@ -206,7 +206,7 @@ void CArcturusView::UpdateCutscene()
         m_cur.distance += move;
     }
 
-    if (abs(m_goal.pitch - m_cur.pitch) > m_pitchStep)
+    if (fabs(m_goal.pitch - m_cur.pitch) > m_pitchStep)
     {
         if (m_goal.pitch > m_cur.pitch)
             step = m_pitchStep;
@@ -220,7 +220,7 @@ void CArcturusView::UpdateCutscene()
 
 // The field camera: UpdateCutscene with a 150-unit margin, and the ease
 // step of C3dView on top.
-void CArcturusView::UpdateField()
+void CArcturusView::UpdateField(float edgeMargin)
 {
     CVector diff;
     float move;
@@ -230,6 +230,15 @@ void CArcturusView::UpdateField()
     {
         C2dActor* actor = m_follow;
         CVector target = actor->m_pos;
+        // BUG-CAM-003: when gliding back to the field (edgeMargin != 150),
+        // clamp the goal target too so Ease() settles on the exact field clamp.
+        if (edgeMargin != 150.0f)
+        {
+            target.x = max(target.x, frame->m_minX + edgeMargin);
+            target.x = min(target.x, frame->m_maxX - edgeMargin);
+            target.z = max(target.z, frame->m_minZ + edgeMargin);
+            target.z = min(target.z, frame->m_maxZ - edgeMargin);
+        }
         m_goal.target.Set(target.x, target.y, target.z);
     }
 
@@ -243,10 +252,11 @@ void CArcturusView::UpdateField()
     else
         m_cur.target = m_goal.target;
 
-    m_cur.target.x = max(m_cur.target.x, frame->m_minX + 150.0f);
-    m_cur.target.x = min(m_cur.target.x, frame->m_maxX - 150.0f);
-    m_cur.target.z = max(m_cur.target.z, frame->m_minZ + 150.0f);
-    m_cur.target.z = min(m_cur.target.z, frame->m_maxZ - 150.0f);
+    // BUG-CAM-003: use the caller-supplied edge margin (150 in overview, 50 while exiting).
+    m_cur.target.x = max(m_cur.target.x, frame->m_minX + edgeMargin);
+    m_cur.target.x = min(m_cur.target.x, frame->m_maxX - edgeMargin);
+    m_cur.target.z = max(m_cur.target.z, frame->m_minZ + edgeMargin);
+    m_cur.target.z = min(m_cur.target.z, frame->m_maxZ - edgeMargin);
 
     float step = m_goal.yaw - m_cur.yaw;
     if (step < 0.0f)
@@ -262,8 +272,8 @@ void CArcturusView::UpdateField()
         m_cur.yaw += step;
     }
 
-    // Bug: abs() is the integer one, as above.
-    if (abs(m_goal.distance - m_cur.distance) > m_distanceStep)
+    // BUG-CAM-002: use floating-point fabs() instead of integer abs() for distance and pitch steps.
+    if (fabs(m_goal.distance - m_cur.distance) > m_distanceStep)
     {
         if (m_goal.distance > m_cur.distance)
             move = m_distanceStep;
@@ -272,7 +282,7 @@ void CArcturusView::UpdateField()
         m_cur.distance += move;
     }
 
-    if (abs(m_goal.pitch - m_cur.pitch) > m_pitchStep)
+    if (fabs(m_goal.pitch - m_cur.pitch) > m_pitchStep)
     {
         if (m_goal.pitch > m_cur.pitch)
             step = m_pitchStep;
@@ -319,13 +329,12 @@ void CArcturusView::UpdateBattleAt(float x, float y, float z, float distance)
     }
     else
     {
-        // Bug: the second clamp starts again from x (and z), not
-        // from the result of the first, so only the upper bound holds.
+        // BUG-CAM-001: clamp the upper bound from the lower-clamped lookAt.x / lookAt.z, not raw x / z.
         lookAt.x = max(x, frame->m_minX + 50.0f);
-        lookAt.x = min(x, frame->m_maxX - 50.0f);
+        lookAt.x = min(lookAt.x, frame->m_maxX - 50.0f);
         lookAt.y = y;
         lookAt.z = max(z, frame->m_minZ + 50.0f);
-        lookAt.z = min(z, frame->m_maxZ - 50.0f);
+        lookAt.z = min(lookAt.z, frame->m_maxZ - 50.0f);
         m_goal.target.Set(lookAt.x, lookAt.y, lookAt.z);
         m_goal.distance = distance;
     }

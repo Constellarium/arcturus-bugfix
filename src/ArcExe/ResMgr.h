@@ -71,11 +71,11 @@ public:
     // The value of a script key, the world script's first, then the
     // global one's, else "". Bug: the global lookup is compared against
     // the world map's end, so it never matches and the global value is
-    // never returned (bug).
+    // BUG-RES-033: m_global.find(key) was compared against m_world.end() instead of m_global.end().
     std::string GetValue(std::string key)
     {
         if (m_world.find(key) == m_world.end()) {
-            if (m_global.find(key) == m_world.end())
+            if (m_global.find(key) == m_global.end())
                 return "";
             return m_global[key];
         }

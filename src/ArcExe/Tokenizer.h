@@ -27,24 +27,27 @@ public:
     void ToLower();
     void ToUpper();
 
-    // Word `i` as a number. Unlike operator[] it does not check the index.
-    int GetInt(int i) { return atoi(m_words[i].c_str()); }
+    // BUG-RSA-020: out-of-range word indices read past the end of the word list.
+    int GetInt(int i) { return (i >= 0 && i < (int)m_words.size()) ? atoi(m_words[i].c_str()) : 0; }
     // Tokenize through a second inline name. Defined after GetInt so the
     // emitted order matches the original.
     void Split(const std::string& line) { Tokenize(line); }
     // Word `i` read with atof and cut to an int, for the coordinates of
-    // the battle event commands. No index check.
-    int GetNum(int i) { return atof(m_words[i].c_str()); }
+    // the battle event commands.
+    int GetNum(int i) { return (i >= 0 && i < (int)m_words.size()) ? (int)atof(m_words[i].c_str()) : 0; }
 
-    // Bug: an index past the end shows an error box and then one box per
+    // BUG-RSA-020: an index past the end shows an error box and then one box per
     // word, but still reads the vector out of range afterwards.
     std::string& operator[](int i)
     {
-        if (i >= m_words.size())
+        static std::string s_empty;
+        if (i < 0 || i >= (int)m_words.size())
         {
             ShowError("Error in CTokenizer :: operator []");
-            for (int j = 0; j < m_words.size(); j++)
+            for (int j = 0; j < (int)m_words.size(); j++)
                 ShowError(m_words[j].c_str());
+            s_empty = "";
+            return s_empty;
         }
         return m_words[i];
     }

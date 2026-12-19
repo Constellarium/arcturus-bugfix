@@ -449,7 +449,9 @@ void CBattleEnemy::Message(CActor* sender, int msg, int a, int b, int c)
             break;
         if (IsOutOfAction())
             break;
-        if (m_state == ENEMY_DYING && msg == 0x2748)
+        // BUG-BATTLE-008 / BUG-BATTLE-029: a hit on a dying enemy restarts its death
+        // animation and can take the MVP.
+        if (m_state == ENEMY_DYING || m_data->m_hp <= 0)
             break;
         if ((m_state == 0x2723 || m_state == 0x2724) && msg == MSG_MELEE_HIT) {
             if (from) {
@@ -496,17 +498,17 @@ void CBattleEnemy::Message(CActor* sender, int msg, int a, int b, int c)
             } else {
                 m_data->m_bp -= damage;
                 if (m_data->m_bp <= 0) {
-                    if (m_data->m_bp < 0) {
+                    // BUG-BATTLE-040: a split hit that empties BP exactly loses its second part.
+                    if (m_data->m_bp < 0)
                         m_data->m_hp += m_data->m_bp;
-                        m_data->m_hp -= hpDamage;
-                        if ((m_data->m_status & 0x40) && m_data->m_hp <= 0)
-                            m_data->m_hp = 1;
-                        if (m_data->m_hp <= 0) {
-                            if (sender && m_state != ENEMY_DYING && ((CBattleObject*)sender)->m_ownerSlot != -1)
-                                g_battleTotals.m_mvp = g_session.m_party[((CBattleObject*)sender)->m_ownerSlot];
-                            m_data->m_hp = 0;
-                            ChangeState(ENEMY_DYING);
-                        }
+                    m_data->m_hp -= hpDamage;
+                    if ((m_data->m_status & 0x40) && m_data->m_hp <= 0)
+                        m_data->m_hp = 1;
+                    if (m_data->m_hp <= 0) {
+                        if (sender && m_state != ENEMY_DYING && ((CBattleObject*)sender)->m_ownerSlot != -1)
+                            g_battleTotals.m_mvp = g_session.m_party[((CBattleObject*)sender)->m_ownerSlot];
+                        m_data->m_hp = 0;
+                        ChangeState(ENEMY_DYING);
                     }
                     m_data->m_bp = 0;
                 } else {
@@ -530,7 +532,9 @@ void CBattleEnemy::Message(CActor* sender, int msg, int a, int b, int c)
             break;
         if (IsOutOfAction())
             break;
-        if (m_state == ENEMY_DYING && msg == 0x2748)
+        // BUG-BATTLE-008 / BUG-BATTLE-029: a hit on a dying enemy restarts its death
+        // animation and can take the MVP.
+        if (m_state == ENEMY_DYING || m_data->m_hp <= 0)
             break;
         if ((m_state == 0x2723 || m_state == 0x2724) && msg == MSG_MELEE_HIT && b != 3) {
             int damage = a;
@@ -726,6 +730,12 @@ bool CBattleGroundEnemy::Update()
     Animate();
     Integrate();
     result = StateStep(m_state);
+    // BUG-BATTLE-010: an enemy walking into skill range never gives up when blocked or stuck.
+    if ((m_state == ENEMY_RUSH1 || m_state == ENEMY_RUSH2 || m_state == ENEMY_RUSH3)
+        && (m_stuckTicks > 55 || m_tick > 600)) {
+        m_gauge = 50.0f;
+        ChangeState(ENEMY_IDLE);
+    }
     if (result == 0)
         return false;
     return true;
@@ -791,6 +801,12 @@ bool CBattleFlyingEnemy::Update()
     Animate();
     Integrate();
     result = StateStep(m_state);
+    // BUG-BATTLE-010: an enemy walking into skill range never gives up when blocked or stuck.
+    if ((m_state == ENEMY_RUSH1 || m_state == ENEMY_RUSH2 || m_state == ENEMY_RUSH3)
+        && (m_stuckTicks > 55 || m_tick > 600)) {
+        m_gauge = 50.0f;
+        ChangeState(ENEMY_IDLE);
+    }
     if (result == 0)
         return false;
     return true;
@@ -7203,7 +7219,14 @@ int CBattlePainLoid::StateStep(int state)
         }
         if (m_target)
             FaceTo(m_target->m_pos.x, m_target->m_pos.z);
-        PollAttackFrame();
+        // BUG-BATTLE-011: PainLoid skill 8 ignores PollAttackFrame() and never fires the skill.
+        if (PollAttackFrame()) {
+            if (m_useSkill) {
+                g_session.CastSkill(m_slot, m_isParty);
+            } else {
+                g_session.CastMagic(m_slot, m_isParty);
+            }
+        }
         if (m_animDone) {
             SetAfterimage(0, 10, 0x88FFFFFF);
             ChangeState(ENEMY_STEP_BACK);
@@ -9162,6 +9185,11 @@ int CBattleNinJa::StateStep(int state)
             Walk(g_session.ScaleSpeed(0.7f, m_slot, m_isParty));
             if (Distance2d(m_target->m_pos.x, m_target->m_pos.z) < 40.0f)
                 ChangeState(ENEMY_ATTACK);
+            // BUG-BATTLE-010: NinJa melee approach lacks the stuck/timeout give-up test.
+            if (m_stuckTicks > 55 || m_tick > 600) {
+                m_gauge = 50.0f;
+                ChangeState(ENEMY_IDLE);
+            }
         }
         break;
     case ENEMY_ATTACK:
@@ -9682,8 +9710,9 @@ void CBattleVegetableMan::ChangeState(int state)
 int CBattleVegetableMan::StateStep(int state)
 {
     switch (state) {
+    // BUG-BATTLE-012: VegetableMan's skill order goes straight to idle instead of ENEMY_RUSH1.
     case ENEMY_SKILL:
-        ChangeState(ENEMY_IDLE);
+        ChangeState(ENEMY_RUSH1);
         break;
     case ENEMY_RUSH1:
         SetAfterimage(1, 30, 0x88FFFFFF);
@@ -13948,10 +13977,11 @@ void CBattleEvilSage::ChangeState(int state)
 #endif
         SetAnim(0, 8, 0);
         break;
+    // BUG-BATTLE-014: EvilSage CAST3 loops (mode 2) so m_animDone is never set.
     case ENEMY_CAST3:
         m_resName = m_data->m_actName;
         m_sprName = m_data->m_sprName;
-        SetAnim(4, 8, 2);
+        SetAnim(4, 8, 0);
         break;
     default:
         CBattleEnemy::ChangeState(state);
@@ -14975,10 +15005,11 @@ void CBattleKillingPuppet::ChangeState(int state)
         m_sprName = m_data->m_sprName;
         SetAnim(12, 8, 0);
         break;
+    // BUG-BATTLE-014: KillingPuppet CAST loops (mode 2) so m_animDone is never set.
     case ENEMY_CAST:
         m_resName = m_data->m_actName;
         m_sprName = m_data->m_sprName;
-        SetAnim(4, 6, 2);
+        SetAnim(4, 6, 0);
         break;
     default:
         CBattleFlyingEnemy::ChangeState(state);
@@ -17084,10 +17115,11 @@ void CBattleIronScorpion::ChangeState(int state)
         m_sprName = m_data->m_sprName;
         SetAnim(8, 8, 0);
         break;
+    // BUG-BATTLE-014: IronScorpion CAST2 loops (mode 2) so m_animDone is never set.
     case ENEMY_CAST2:
         m_resName = m_data->m_actName;
         m_sprName = m_data->m_sprName;
-        SetAnim(4, 8, 2);
+        SetAnim(4, 8, 0);
         break;
     default:
         CBattleEnemy::ChangeState(state);
@@ -18463,6 +18495,12 @@ void CBattleNosferatu::ChangeState(int state)
 #endif
         SetAnim(0, 8, 0);
         break;
+    // BUG-BATTLE-015: Nosferatu skill 0x33 (51) skips its approach ENEMY_RUSH3 and caption.
+    case ENEMY_RUSH3:
+        m_resName = m_data->m_actName;
+        m_sprName = m_data->m_sprName;
+        SetAnim(4, 8, 2);
+        break;
     case ENEMY_CAST3:
         m_resName = m_data->m_actName;
         m_sprName = m_data->m_sprName;
@@ -18486,8 +18524,9 @@ int CBattleNosferatu::StateStep(int state)
         case 84:
             ChangeState(ENEMY_CAST2);
             break;
+        // BUG-BATTLE-015: dispatch skill 0x33 (51) through ENEMY_RUSH3 instead of skipping to ENEMY_CAST3.
         case 51:
-            ChangeState(ENEMY_CAST3);
+            ChangeState(ENEMY_RUSH3);
             break;
         default:
             ChangeState(ENEMY_RUSH1);
@@ -19913,14 +19952,15 @@ int CBattlePoltergeist::StateStep(int state)
         case 50:
             ChangeState(ENEMY_CAST);
             break;
+        // BUG-BATTLE-013: Poltergeist has no ENEMY_RUSH2 handler; dispatch skill 0x2B (43) to ENEMY_CAST2.
         case 43:
-            ChangeState(ENEMY_RUSH2);
+            ChangeState(ENEMY_CAST2);
             break;
         case 51:
             ChangeState(ENEMY_CAST3);
             break;
         default:
-            ChangeState(ENEMY_RUSH2);
+            ChangeState(ENEMY_CAST2);
         }
         break;
     case ENEMY_CAST:
@@ -20520,8 +20560,10 @@ int CBattleLeviathan::StateStep(int state)
         case 90:
             ChangeState(ENEMY_CAST2);
             break;
+        // BUG-BATTLE-016: Leviathan skill 0x5E (94) fell through into default and overwrote ENEMY_CAST3 with ENEMY_CAST.
         case 94:
             ChangeState(ENEMY_CAST3);
+            break;
         default:
             ChangeState(ENEMY_CAST);
         }
@@ -23258,7 +23300,8 @@ void CBattleGrandeur::Message(CActor* sender, int msg, int a, int b, int c)
         }
         if (m_gauge > 100.0f)
             m_gauge = 100.0f;
-        m_rot.y = m_savedYaw + 11;
+        // BUG-BATTLE-017: Grandeur restores facing with + 11, turning 11 degrees on every hit.
+        m_rot.y = (float)m_savedYaw;
         m_knockSpeed = m_knockSpeed / 3.0f;
         m_vel.y = 0.0f;
         m_inAir = 0;
@@ -29730,30 +29773,37 @@ void CBattleStianAarstadsFamily::ChangeState(int state)
         m_sprName = m_data->m_sprName;
         SetAnim(12, 6, 0);
         break;
+    // BUG-BATTLE-018: missing breaks caused all six skill cases to fall through to the attack animation and base default.
     case ENEMY_RUSH1:
         m_resName = m_data->m_actName;
         m_sprName = m_data->m_sprName;
         SetAnim(4, 6, 2);
+        break;
     case ENEMY_CAST:
         m_resName = m_data->m_actName;
         m_sprName = m_data->m_sprName;
         SetAnim(8, 6, 0);
+        break;
     case ENEMY_RUSH2:
         m_resName = m_data->m_actName;
         m_sprName = m_data->m_sprName;
         SetAnim(4, 6, 2);
+        break;
     case ENEMY_CAST2:
         m_resName = m_data->m_actName;
         m_sprName = m_data->m_sprName;
         SetAnim(8, 6, 0);
+        break;
     case ENEMY_RUSH3:
         m_resName = m_data->m_actName;
         m_sprName = m_data->m_sprName;
         SetAnim(4, 6, 2);
+        break;
     case ENEMY_CAST3:
         m_resName = m_data->m_actName;
         m_sprName = m_data->m_sprName;
         SetAnim(8, 6, 0);
+        break;
     default:
         CBattleEnemy::ChangeState(state);
         return;

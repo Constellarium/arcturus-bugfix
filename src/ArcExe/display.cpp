@@ -1717,6 +1717,11 @@ void CRC::DrawSky(float yaw, float pitch, CTexture* tex)
             u = 0.0f;
         else if (u == 0.0f && !(k & 1) == 0)
             u = 1.0f;
+        // BUG-GFX-023: DrawSky does not fix up the vertical texture-wrap seam.
+        if (tv == 1.0f && !(k & 2))
+            tv = 0.0f;
+        else if (tv == 0.0f && (k & 2))
+            tv = 1.0f;
         v[k].sx = (float)(col + (k & 1)) / nx * m_width - offX;
         v[k].sy = (float)(row + ((k & 2) >> 1)) / yN * m_height - offY - spanY;
         v[k].sz = 1.0f;

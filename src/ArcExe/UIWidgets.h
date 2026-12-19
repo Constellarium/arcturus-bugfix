@@ -181,11 +181,10 @@ public:
     int  PosFromY(int py);
 
     // move the thumb to `pos`, meant to be clamped to
-    // 0..m_max. Bug: the clamp tests the old position, not the
-    // new one, so `pos` is stored unclamped.
+    // BUG-UI-007: scroll bar clamp tested the old m_pos instead of the new pos.
     void SetPos(int pos)
     {
-        m_pos = ((m_pos > 0 ? m_pos : 0) < m_max) ? pos : m_max;
+        m_pos = pos < 0 ? 0 : (pos < m_max ? pos : m_max);
     }
     void ResetPos() { m_pos = 0; }              // 00609100
     void SetStep(int step) { m_step = step; }   // 005FB4B0

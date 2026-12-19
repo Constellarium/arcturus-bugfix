@@ -30,12 +30,14 @@ void CMonsterMgr::Free()
     }
 }
 
-// Bug: the error box does not stop the lookup; the record
-// outside the array is still copied.
+// BUG-MONSTER-001: GetMonsterTypeInfo copied an out-of-bounds record on an invalid index.
 MonsterTypeInfo CMonsterMgr::GetMonsterTypeInfo(int index)
 {
     if (index < 0 || index >= m_size)
+    {
         ShowError("Error In MonsterTypeInfo CMonsterMgr :: GetMonsterTypeInfo(int index)");
+        return MonsterTypeInfo();
+    }
     return m_records[index];
 }
 
@@ -190,18 +192,17 @@ int CMonsterMgr::Load(const char* name)
     m_records = new MonsterTypeInfo[m_count];
 
     // Pass 2: fill the records.
-    // Bug: this pass reads lines of at most 255 characters,
-    // pass 1 up to 1023; a longer line ends the load early.
-    // Bug: the tags read their words without checking how
-    // many the line has.
+    // BUG-MONSTER-003, BUG-MONSTER-004, BUG-MONSTER-005: match pass-1 1024-byte line buffer, bound word scans, and ignore tags past m_size.
     pageText = "";
     while (src)
     {
-        char text[256];
-        src.getline(text, 256);
+        char text[1024];
+        src.getline(text, 1024);
         tz.Split(std::string(text));
         if (tz.size())
         {
+            if (cur >= m_size)
+                continue;
             if (tz[0] == "#monster")
             {
                 m_names[cur].name = "";
@@ -217,12 +218,13 @@ int CMonsterMgr::Load(const char* name)
                     {
                         m_names[cur].category = atoi(tz[k].c_str());
                         k++;
-                        m_names[cur].key += tz[k];
+                        if (k < tz.size())
+                            m_names[cur].key += tz[k];
                     }
-                    if (tz[k] == "<")
+                    if (k < tz.size() && tz[k] == "<")
                     {
                         k++;
-                        while (tz[k] != ">")
+                        while (k < tz.size() && tz[k] != ">")
                         {
                             if (nameNo == 0)
                             {
@@ -238,7 +240,7 @@ int CMonsterMgr::Load(const char* name)
                             }
                             k++;
                         }
-                        if (tz[k] == ">")
+                        if (k < tz.size() && tz[k] == ">")
                             nameNo++;
                     }
                     k++;
@@ -472,19 +474,18 @@ int CMonsterMgr::Load(const char* name)
                 // A diary text line. The raw line is used, not the
                 // words. Its last character, the '\r' of a CR LF file, is
                 // cut, then a space is added after the (translated) line.
-                // Bug: with LF line ends the last letter of
-                // each line is cut instead.
+                // BUG-MONSTER-002: strip trailing '\r' only when present so LF files do not lose their last character.
 #if defined(ARC_FAMILY_2001)
-                // The 2001 family appends the raw line as it is (no lookup)
-                // and turns its last character, the '\r', into the space.
-                pageText = pageText + std::string(text);
-                pageText.replace(pageText.length() - 1, 1, " ");
+                bytes = strlen(text);
+                if (bytes > 0 && text[bytes - 1] == '\r')
+                    text[bytes - 1] = 0;
+                pageText = pageText + std::string(text) + " ";
 #else
                 bytes = strlen(text);
-                text[bytes - 1] = 0;
+                if (bytes > 0 && text[bytes - 1] == '\r')
+                    text[bytes - 1] = 0;
                 Translate(text, tables[0], tables[1]);
-                pageText = pageText + m_text;
-                pageText.replace(pageText.length(), 1, " ");
+                pageText = pageText + m_text + " ";
 #endif
             }
         }

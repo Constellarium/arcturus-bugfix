@@ -1182,14 +1182,14 @@ void CArcturusContext::StartBattle(int kind, CArcturusScriptTables* t, float x, 
         m_foes.push_back(actor);
     }
 
-    // Bug: only the outer loop checks the 6 enemy slots.
+    // BUG-BATTLE-037: random enemies can fill more than the 6 enemy slots.
     i = t->m_enemyCount;
     for (int j = 0; i < 6; j++)
     {
         if (j >= t->m_randomCount)
             break;
         int size = Rand(t->m_randomWeight[j] + 1);
-        for (int c = 0; c < size; c++)
+        for (int c = 0; c < size && i < 6; c++)
         {
             CBattleEnemy* actor = (CBattleEnemy*)GetNameMap()->CreateActor(t->m_randomEnemy[j]);
             MonsterTypeInfo info = g_monsterTable.GetMonsterTypeInfo(g_monsterTable.Find(t->m_randomEnemy[j].c_str()));
@@ -1580,11 +1580,14 @@ void CArcturusContext::EndMacro()
         CMacroActor* a = *it;
         if (a->m_writeBack) {
             CArcturusActor* actor = (CArcturusActor*)FindMapActor(a->m_channelId);
-            actor->m_pos = a->m_pos;
-            actor->m_groundY = GetGroundHeight(&actor->m_pos);
-            actor->m_rot = a->m_rot;
-            actor->m_vel.Set(0, 0, 0);
-            actor->m_action = a->m_action;
+            // BUG-RSA-024: write-back does not check that the map actor exists.
+            if (actor) {
+                actor->m_pos = a->m_pos;
+                actor->m_groundY = GetGroundHeight(&actor->m_pos);
+                actor->m_rot = a->m_rot;
+                actor->m_vel.Set(0, 0, 0);
+                actor->m_action = a->m_action;
+            }
         }
         delete *it;
 #if !defined(ARC_FAMILY_2001)

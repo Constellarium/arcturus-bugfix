@@ -235,12 +235,8 @@ int CTitleFrame::ConfirmQuit()
     };
     while (!g_quit)
     {
-        // Bug: x is scaled from 640 to the screen width here and
-        // back again in the hit test, so the test sees the raw screen x
-        // while y is converted once. On a screen wider than 640 pixels
-        // the buttons answer in the wrong place and the cursor is drawn
-        // too far right.
-        int mx = g_mouse.GetX() * m_rc->m_width / 640;
+        // BUG-TITLE-001: quit dialog scaled mouse x twice instead of using raw GetX().
+        int mx = g_mouse.GetX();
         int my = g_mouse.GetY();
         if (!holding && g_mouse.GetLeftButton() == 1)
         {
@@ -516,8 +512,11 @@ void CTitleFrame::HandleInput()
         }
     }
 
-    if (g_keyPad->GetButton(BUTTON_ACTION0) == KEY_PRESSED ||
-        (hit != -1 && g_mouse.GetLeftButton() == KEY_PRESSED))
+    // BUG-TITLE-002: clicking outside the menu rows chose the highlighted entry.
+    bool mouseChoose = (hit >= 0 && hit < m_itemCount && g_mouse.GetLeftButton() == KEY_PRESSED);
+    if (mouseChoose)
+        m_selection = hit;
+    if (g_keyPad->GetButton(BUTTON_ACTION0) == KEY_PRESSED || mouseChoose)
     {
         // The scroll arrows of a longer list. m_scrollZone is never set,
         // so this branch is never taken.
@@ -680,7 +679,9 @@ void CTitleFrame::UpdateLoadPage()
     g_mouse.Poll();
     if (IsKeyDown(VK_ESCAPE))
     {
+        // BUG-TITLE-003: leaving the load window did not restart the title music.
         m_page = 0;
+        PlayMusic(g_musicGroup, 2);
         ResetFrameTimer();
         return;
     }
@@ -738,7 +739,9 @@ void CTitleFrame::UpdateLoadPage()
 
     if (m_desktop->m_open == 0)
     {
+        // BUG-TITLE-003: leaving the load window did not restart the title music.
         m_page = 0;
+        PlayMusic(g_musicGroup, 2);
         ResetFrameTimer();
     }
 }

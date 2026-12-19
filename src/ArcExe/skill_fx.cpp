@@ -209,20 +209,22 @@ void CSession::SkillEffect(int srcIndex, int srcIsPlayer, int dstIndex, int dstI
             CBattleActor* a;
             if (dstIsPlayer) {
                 if (DST_CHAR.m_battleObj != NULL && DST_CHAR.m_battleObj->m_state != 0x272B
-                    && DST_CHAR.m_hp < DST_CHAR.m_maxHp / 40 * 100) {
+                    // BUG-SKILL-014: the HP test of skill 0x86 is always true.
+                    && DST_CHAR.m_hp < DST_CHAR.m_maxHp * 40 / 100) {
                     a = DST_CHAR.m_battleObj;
                     a->ChangeState(0x2718);
                 }
             } else if (DST_ENEMY.m_battleObj != NULL && !IsBoss(dstIndex)
                        && (DST_ENEMY.m_aiType == 3 || DST_ENEMY.m_aiType == 2)
-                       && DST_ENEMY.m_hp < DST_ENEMY.m_maxHp / 40 * 100) {
+                       && DST_ENEMY.m_hp < DST_ENEMY.m_maxHp * 40 / 100) {
                 a = DST_ENEMY.m_battleObj;
                 a->ChangeState(0x2718);
             }
             break;
         }
-        case 0x87:      // hits enemies of element 6 only (BUG-SKILL-013)
-            if (!dstIsPlayer && m_enemies[dstIsPlayer].m_element == 6) {
+        // BUG-SKILL-013: skills 0x87 and 0x91 test the element of enemy 0, not of the target.
+        case 0x87:
+            if (!dstIsPlayer && m_enemies[dstIndex].m_element == 6) {
                 SKILL_HIT(totalDamage);
             }
             break;
@@ -232,8 +234,9 @@ void CSession::SkillEffect(int srcIndex, int srcIsPlayer, int dstIndex, int dstI
             SKILL_HIT(flat);
             break;
         }
-        case 0x91:      // element 6 enemies are knocked down (BUG-SKILL-013)
-            if (!dstIsPlayer && m_enemies[dstIsPlayer].m_element == 6)
+        // BUG-SKILL-013: skills 0x87 and 0x91 test the element of enemy 0, not of the target.
+        case 0x91:
+            if (!dstIsPlayer && m_enemies[dstIndex].m_element == 6)
                 t->ChangeState(0x2718);
             else {
                 SKILL_HIT(totalDamage);
@@ -529,57 +532,62 @@ void CSession::SkillEffect(int srcIndex, int srcIsPlayer, int dstIndex, int dstI
         break;
     }
     case 0x58: SKILL_STATUS(30, 0x02); break;
-    case 0x59:      // heal 30 % (BUG-SKILL-015: of the current HP)
+    // BUG-SKILL-015: the healing skills restore a share of the current HP, not of the maximum.
+    case 0x59:
         if (dstIsPlayer) {
-            DST_CHAR.m_hp += DST_CHAR.m_hp * 30 / 100;
+            DST_CHAR.m_hp += DST_CHAR.m_maxHp * 30 / 100;
             if (DST_CHAR.m_hp > DST_CHAR.m_maxHp)
                 DST_CHAR.m_hp = DST_CHAR.m_maxHp;
         } else {
-            DST_ENEMY.m_hp += DST_ENEMY.m_hp * 30 / 100;
+            DST_ENEMY.m_hp += DST_ENEMY.m_maxHp * 30 / 100;
             if (DST_ENEMY.m_hp > DST_ENEMY.m_maxHp)
                 DST_ENEMY.m_hp = DST_ENEMY.m_maxHp;
         }
         break;
-    case 0x5A:      // heal 50 % (BUG-SKILL-015: of the current HP)
+    // BUG-SKILL-015: the healing skills restore a share of the current HP, not of the maximum.
+    case 0x5A:
         if (dstIsPlayer) {
-            DST_CHAR.m_hp += DST_CHAR.m_hp / 2;
+            DST_CHAR.m_hp += DST_CHAR.m_maxHp / 2;
             if (DST_CHAR.m_hp > DST_CHAR.m_maxHp)
                 DST_CHAR.m_hp = DST_CHAR.m_maxHp;
         } else {
-            DST_ENEMY.m_hp += DST_ENEMY.m_hp / 2;
+            DST_ENEMY.m_hp += DST_ENEMY.m_maxHp / 2;
             if (DST_ENEMY.m_hp > DST_ENEMY.m_maxHp)
                 DST_ENEMY.m_hp = DST_ENEMY.m_maxHp;
         }
         break;
-    case 0x5B:      // heal 80 % (party) or 70 % (BUG-SKILL-015: of the current HP)
+    // BUG-SKILL-015: the healing skills restore a share of the current HP, not of the maximum.
+    case 0x5B:
         if (dstIsPlayer) {
-            DST_CHAR.m_hp += DST_CHAR.m_hp * 80 / 100;
+            DST_CHAR.m_hp += DST_CHAR.m_maxHp * 80 / 100;
             if (DST_CHAR.m_hp > DST_CHAR.m_maxHp)
                 DST_CHAR.m_hp = DST_CHAR.m_maxHp;
         } else {
-            DST_ENEMY.m_hp += DST_ENEMY.m_hp * 70 / 100;
+            DST_ENEMY.m_hp += DST_ENEMY.m_maxHp * 70 / 100;
             if (DST_ENEMY.m_hp > DST_ENEMY.m_maxHp)
                 DST_ENEMY.m_hp = DST_ENEMY.m_maxHp;
         }
         break;
-    case 0x5C:      // heal 40 % (BUG-SKILL-015: of the current HP)
+    // BUG-SKILL-015: the healing skills restore a share of the current HP, not of the maximum.
+    case 0x5C:
         if (dstIsPlayer) {
-            DST_CHAR.m_hp += DST_CHAR.m_hp * 40 / 100;
+            DST_CHAR.m_hp += DST_CHAR.m_maxHp * 40 / 100;
             if (DST_CHAR.m_hp > DST_CHAR.m_maxHp)
                 DST_CHAR.m_hp = DST_CHAR.m_maxHp;
         } else {
-            DST_ENEMY.m_hp += DST_ENEMY.m_hp * 40 / 100;
+            DST_ENEMY.m_hp += DST_ENEMY.m_maxHp * 40 / 100;
             if (DST_ENEMY.m_hp > DST_ENEMY.m_maxHp)
                 DST_ENEMY.m_hp = DST_ENEMY.m_maxHp;
         }
         break;
-    case 0x5D:      // heal 70 % (party) or 50 % (BUG-SKILL-015: of the current HP)
+    // BUG-SKILL-015: the healing skills restore a share of the current HP, not of the maximum.
+    case 0x5D:
         if (dstIsPlayer) {
-            DST_CHAR.m_hp += DST_CHAR.m_hp * 70 / 100;
+            DST_CHAR.m_hp += DST_CHAR.m_maxHp * 70 / 100;
             if (DST_CHAR.m_hp > DST_CHAR.m_maxHp)
                 DST_CHAR.m_hp = DST_CHAR.m_maxHp;
         } else {
-            DST_ENEMY.m_hp += DST_ENEMY.m_hp / 2;
+            DST_ENEMY.m_hp += DST_ENEMY.m_maxHp / 2;
             if (DST_ENEMY.m_hp > DST_ENEMY.m_maxHp)
                 DST_ENEMY.m_hp = DST_ENEMY.m_maxHp;
         }
@@ -745,25 +753,19 @@ void CSession::SkillEffect(int srcIndex, int srcIsPlayer, int dstIndex, int dstI
             srcActor->ShowCaption(buf);
         } else {
             gold = DST_ENEMY.m_goldGain * Rand(50) / 100;
-            if (g_session.m_money + gold > 999999) {    // BUG-SKILL-016: no cap
-#if defined(ARC_RELEASE_ROTP) || defined(ARC_RELEASE_CHINA) || defined(ARC_FAMILY_2001)
-                // The 2001 family caps and formats the same way, without Translate.
-                // China has the same code and the same message.
-                // RotP caps at 999999, then
-                // sprintf "got %d but dropped %d" with (gold,
-                // m_money + gold - 999999). After the assignment
-                // that second term is also gold.
+            // BUG-SKILL-016 / BUG-SKILL-019: stolen money is not capped at 999999, or the
+            // dropped amount is worked out after the cap.
+            if (g_session.m_money + gold > 999999) {
+                int dropped = g_session.m_money + gold - 999999;
                 g_session.m_money = 999999;
 #if defined(ARC_FAMILY_2001)
-                // The 2001 family does not translate; gold is pushed twice.
                 sprintf(buf, "\xc0\xfb\xbf\xa1\xb0\xd4\xbc\xad %d\xb1\xe6\xb5\xe5\xb8\xa6 \xb0\xa1\xc1\xae\xbf\xd4\xc1\xf6\xb8\xb8, %d\xb1\xe6\xb5\xe5\xb8\xa6 \xc8\xea\xb7\xc8\xbd\xc0\xb4\xcf\xb4\xd9.",
-                    gold, g_session.m_money + gold - 999999);    // "적에게서 %d길드를 가져왔지만, %d길드를 흘렸습니다."
+                    gold, dropped);
 #else
                 sprintf(buf, Translate("\xc0\xfb\xbf\xa1\xb0\xd4\xbc\xad %d\xb1\xe6\xb5\xe5\xb8\xa6 \xb0\xa1\xc1\xae\xbf\xd4\xc1\xf6\xb8\xb8, %d\xb1\xe6\xb5\xe5\xb8\xa6 \xc8\xea\xb7\xc8\xbd\xc0\xb4\xcf\xb4\xd9."),
-                    gold, g_session.m_money + gold - 999999);    // "적에게서 %d길드를 가져왔지만, %d길드를 흘렸습니다."
+                    gold, dropped);
 #endif
-#else
-                g_session.m_money += gold;
+#if 0
                 sprintf(buf, Translate("\xc0\xfb\xbf\xa1\xb0\xd4\xbc\xad %d\xb1\xe6\xb5\xe5\xb8\xa6 \xb0\xa1\xc1\xae\xbf\xd4\xbd\xc0\xb4\xcf\xb4\xd9."), gold);
 #endif
             } else {
@@ -790,22 +792,24 @@ void CSession::SkillEffect(int srcIndex, int srcIsPlayer, int dstIndex, int dstI
         }
         break;
     case 0x87:      // heal 25 % of the maximum HP, twice with the surgical
-                    // gloves ("\xbc\xf6\xbc\xfa\xc0\xe5\xb0\xa9"), read from the target's party slot;
-                    // knocks out an undead target (bug)
+                    // gloves ("\xbc\xf6\xbc\xfa\xc0\xe5\xb0\xa9") on the caster; knocks out an undead target
+        // BUG-SKILL-017: index target enemy by dstIndex (not dstIsPlayer) and check surgical gloves on caster (srcIndex).
         if (dstIsPlayer) {
             DST_CHAR.m_hp += DST_CHAR.m_maxHp / 4;
-            if (g_itemTable.GetItem(DST_CHAR.GetAccessory1())->m_key == "\xbc\xf6\xbc\xfa\xc0\xe5\xb0\xa9"
-                || g_itemTable.GetItem(DST_CHAR.GetAccessory2())->m_key == "\xbc\xf6\xbc\xfa\xc0\xe5\xb0\xa9")
+            if (srcIsPlayer
+                && (g_itemTable.GetItem(m_chars[m_party[srcIndex]].GetAccessory1())->m_key == "\xbc\xf6\xbc\xfa\xc0\xe5\xb0\xa9"
+                    || g_itemTable.GetItem(m_chars[m_party[srcIndex]].GetAccessory2())->m_key == "\xbc\xf6\xbc\xfa\xc0\xe5\xb0\xa9"))
                 DST_CHAR.m_hp += DST_CHAR.m_maxHp / 4;
             if (DST_CHAR.m_hp > DST_CHAR.m_maxHp)
                 DST_CHAR.m_hp = DST_CHAR.m_maxHp;
             if (prevStatus & 0x40)
                 SetStatus(&DST_CHAR, 0x80, 1);
-        } else if (m_enemies[dstIsPlayer].m_aiType == 2
-                   || m_enemies[dstIsPlayer].m_aiType == 3) {
+        } else if (DST_ENEMY.m_aiType == 2
+                   || DST_ENEMY.m_aiType == 3) {
             DST_ENEMY.m_hp += DST_ENEMY.m_maxHp / 4;
-            if (g_itemTable.GetItem(DST_CHAR.GetAccessory1())->m_key == "\xbc\xf6\xbc\xfa\xc0\xe5\xb0\xa9"
-                || g_itemTable.GetItem(DST_CHAR.GetAccessory2())->m_key == "\xbc\xf6\xbc\xfa\xc0\xe5\xb0\xa9")
+            if (srcIsPlayer
+                && (g_itemTable.GetItem(m_chars[m_party[srcIndex]].GetAccessory1())->m_key == "\xbc\xf6\xbc\xfa\xc0\xe5\xb0\xa9"
+                    || g_itemTable.GetItem(m_chars[m_party[srcIndex]].GetAccessory2())->m_key == "\xbc\xf6\xbc\xfa\xc0\xe5\xb0\xa9"))
                 DST_ENEMY.m_hp += DST_ENEMY.m_maxHp / 4;
             if (DST_ENEMY.m_hp > DST_ENEMY.m_maxHp)
                 DST_ENEMY.m_hp = DST_ENEMY.m_maxHp;
@@ -814,18 +818,17 @@ void CSession::SkillEffect(int srcIndex, int srcIsPlayer, int dstIndex, int dstI
         }
         break;
     case 0x8A:      // break the armour: party MP to 0; a human-type or
-                    // monster-type enemy loses its barrier (BP and max BP);
-                    // the type is read from enemy 0 (bug)
+                    // monster-type enemy loses its barrier (BP and max BP)
+        // BUG-SKILL-017: index target enemy by dstIndex, not dstIsPlayer.
         if (dstIsPlayer)
             DST_CHAR.m_mp = 0;
-        else if (m_enemies[dstIsPlayer].m_aiType == 2
-                 || m_enemies[dstIsPlayer].m_aiType == 3) {
+        else if (DST_ENEMY.m_aiType == 2
+                 || DST_ENEMY.m_aiType == 3) {
             DST_ENEMY.m_bp = 0;
             DST_ENEMY.m_maxBp = 0;
         }
         break;
-    case 0x8B: {    // instant death: the target's actor goes to 0x2718;
-                    // the type 0/1 tests read enemy 0 (bug)
+    case 0x8B: {    // instant death: the target's actor goes to 0x2718
         CBattleActor* a;
         if (dstIsPlayer) {
             if (DST_CHAR.m_battleObj && DST_CHAR.m_battleObj->m_state != 0x272B) {
@@ -835,8 +838,9 @@ void CSession::SkillEffect(int srcIndex, int srcIsPlayer, int dstIndex, int dstI
         } else if (DST_ENEMY.m_battleObj && !IsBoss(dstIndex)
                    && (DST_ENEMY.m_aiType == 3
                        || DST_ENEMY.m_aiType == 2
-                       || m_enemies[dstIsPlayer].m_aiType == 0
-                       || m_enemies[dstIsPlayer].m_aiType == 1)) {
+                       // BUG-SKILL-017: index target enemy by dstIndex, not dstIsPlayer.
+                       || DST_ENEMY.m_aiType == 0
+                       || DST_ENEMY.m_aiType == 1)) {
             a = DST_ENEMY.m_battleObj;
             a->ChangeState(0x2718);
         }
@@ -895,7 +899,8 @@ void CSession::SkillEffect(int srcIndex, int srcIsPlayer, int dstIndex, int dstI
             DST_CHAR.UpdateStats();
         } else {
             int spd = g_monsterTable.GetMonsterTypeInfo(g_monsterTable.Find(DST_ENEMY.m_type.c_str())).spd;
-            DST_ENEMY.m_speed = spd * -50 / 100;
+            // BUG-SKILL-018: skills 0xAC and 0xAE give an enemy a negative speed.
+            DST_ENEMY.m_speed = spd * 50 / 100;
         }
         break;
     case 0xAD:
@@ -911,7 +916,8 @@ void CSession::SkillEffect(int srcIndex, int srcIsPlayer, int dstIndex, int dstI
             DST_CHAR.UpdateStats();
         } else if (!IsBoss(dstIndex)) {
             int spd = g_monsterTable.GetMonsterTypeInfo(g_monsterTable.Find(DST_ENEMY.m_type.c_str())).spd;
-            DST_ENEMY.m_speed = spd * -50 / 100;
+            // BUG-SKILL-018: skills 0xAC and 0xAE give an enemy a negative speed.
+            DST_ENEMY.m_speed = spd * 50 / 100;
         }
         UpdateBattleSpeeds();
         break;
@@ -1349,7 +1355,10 @@ void CSession::ForgetSkill(int charId, std::string name)
         ShowError("\xbd\xba\xc5\xb3\xb8\xc7\xc0\xcc \xbe\xc6\xb4\xd5\xb4\xcf\xb4\xd9");    // "스킬맨이 아닙니다"
         return;
     }
-    m_chars[charId].m_learned[g_skillTable.Find(name.c_str())] = 0;
+    // BUG-SKILL-001: forgetting an unknown skill writes m_learned[-1].
+    int skillId = g_skillTable.Find(name.c_str());
+    if (skillId >= 0)
+        m_chars[charId].m_learned[skillId] = 0;
 }
 
 // The skill with the highest #power that the fighter can use, or
@@ -1528,16 +1537,18 @@ int CSession::SkillDamage(int srcIndex, int srcIsPlayer, int dstIndex, int dstIs
     fromY = GetHeight(srcIndex, srcIsPlayer);
     dstHeight = GetHeight(dstIndex, dstIsPlayer);
     result = HeightSpread(result, fromY, dstHeight);
-    // Bug: a party record is read even for an enemy target.
-    if (m_chars[m_party[dstIndex]].m_flag6F8 && attrib == 3)
+    // BUG-SKILL-002: skill damage reads a party flag for enemy targets.
+    if (dstIsPlayer && m_chars[m_party[dstIndex]].m_flag6F8 && attrib == 3)
         result /= 2;
+    // BUG-SKILL-012: the enemy level boost is worked out but not applied to skill damage.
+    result = result * atkBoost / 100;
     if (!srcIsPlayer) {
         result /= 3;
         if (!dstIsPlayer)
             result *= 3;
     }
-    // Bug: the divisors of the spell spread are swapped.
-    result = result + Rand(result / 10) - result / 5;
+    // BUG-SKILL-011: the skill damage spread only ever lowers the damage.
+    result = result + Rand(result / 5) - result / 10;
     return result ? result : 1;
 }
 
@@ -1562,14 +1573,16 @@ int CSession::SkillDamageFlat(int srcIndex, int srcIsPlayer, int dstIndex, int d
     fromY = GetHeight(srcIndex, srcIsPlayer);
     dstHeight = GetHeight(dstIndex, dstIsPlayer);
     result = HeightSpread(result, fromY, dstHeight);
-    if (m_chars[m_party[dstIndex]].m_flag6F8 && attrib == 3)    // BUG-SKILL-002
+    // BUG-SKILL-002: skill damage reads a party flag for enemy targets.
+    if (dstIsPlayer && m_chars[m_party[dstIndex]].m_flag6F8 && attrib == 3)
         result /= 2;
     if (!srcIsPlayer) {
         result /= 3;
         if (!dstIsPlayer)
             result *= 3;
     }
-    result = result + Rand(result / 10) - result / 5;           // BUG-SKILL-011
+    // BUG-SKILL-011: the skill damage spread only ever lowers the damage.
+    result = result + Rand(result / 5) - result / 10;
     return result ? result : 1;
 }
 

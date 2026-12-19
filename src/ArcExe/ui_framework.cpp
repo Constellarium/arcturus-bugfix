@@ -623,7 +623,8 @@ void UIScrollBar::OnHover()
             m_up = 1;
         if (x > m_x - 10 && x < m_x + 10 && y > m_y + m_len && y < m_y + m_len + 0x14)
             m_down = 1;
-        if (x > m_x - 10 && y < m_x + 10 && y > m_y + ThumbPos() && y < m_y + ThumbPos() + 0x14)
+        // BUG-UI-008: the vertical scroll bar thumb hover tests y against the bar's x.
+        if (x > m_x - 10 && x < m_x + 10 && y > m_y + ThumbPos() && y < m_y + ThumbPos() + 0x14)
             m_thumb = 1;
         if (g_desktop->m_capture == this) {
             m_down = 2;
@@ -766,7 +767,6 @@ void UIGroupBox::Notify(UIObject* sender, int code, int a, int b)
 // ---------------------------------------------------------------------
 // UISpin: a number between 1 and m_max with an arrow on each side. The
 // value wraps; every change reports code 15 to the parent.
-// Bug: the right arrow only answers on its upper half.
 // ---------------------------------------------------------------------
 
 void UISpin::Setup(int x, int y, int width, int max)
@@ -789,7 +789,8 @@ void UISpin::OnLeftDown()
     if (x > m_x - 10 && x < m_x + 10 && y > m_y - 10 && y < m_y + 10) {
         m_value = m_value < 2 ? m_max : m_value - 1;
         m_parent->Notify(this, 0xf, 0, 0);
-    } else if (x > m_x + m_w - 10 && x < m_x + m_w + 10 && y > m_y - 10 && y < m_y) {
+        // BUG-UI-009: the spin box's right arrow only answers on its upper half.
+    } else if (x > m_x + m_w - 10 && x < m_x + m_w + 10 && y > m_y - 10 && y < m_y + 10) {
         m_value = m_value > m_max - 1 ? 1 : m_value + 1;
         m_parent->Notify(this, 0xf, 0, 0);
     }
@@ -808,7 +809,8 @@ void UISpin::Draw3d(CRC* rc)
     int more = 9;
     if (x > m_x - 10 && x < m_x + 10 && y > m_y - 10 && y < m_y + 10)
         less = 10;
-    else if (x > m_x + m_w - 10 && x < m_x + m_w + 10 && y > m_y - 10 && y < m_y)
+    // BUG-UI-009: the spin box's right arrow only answers on its upper half.
+    else if (x > m_x + m_w - 10 && x < m_x + m_w + 10 && y > m_y - 10 && y < m_y + 10)
         more = 10;
     rc->DrawAct(m_x, m_y, (CActRes*)GetResMgr()->Get("system\\widget.act"),
                 (CSprRes*)GetResMgr()->Get("system\\widget.spr"), less, 0, 1.0f, 0, -1, 1);

@@ -452,28 +452,22 @@ void CMatrix::SetInverse3x3(const CMatrix& src)
     m[3][2] = -(src.m[3][0] * m[0][2] + src.m[3][1] * m[1][2] + src.m[3][2] * m[2][2]);
 }
 
-// Bug: abs() here is the integer abs from <stdlib.h>, so each
-// difference is first truncated to an int. Any entry within (-1, 1) of
-// its target counts as equal, and the 1e-5 tolerance has no effect: a
-// matrix with 0.9 on the diagonal or 0.5 off it still passes as the
-// identity. Reproduced as in the original.
-// fieldactors and battle_object share one copy of the bare 1e-5 literal,
-// so this file's copy is a static constant of its own.
 static const float kIdentityEps = 1e-5f;
 
+// BUG-RES-007: use floating-point fabs() instead of integer abs() so non-identity node matrices are not truncated to 0.
 int CMatrix::IsIdentity()
 {
-    if (abs(m[0][0] - 1.0f) > kIdentityEps) return 0;
-    if (abs(m[1][1] - 1.0f) > kIdentityEps) return 0;
-    if (abs(m[2][2] - 1.0f) > kIdentityEps) return 0;
-    if (abs(m[0][1]) > kIdentityEps) return 0;
-    if (abs(m[0][2]) > kIdentityEps) return 0;
-    if (abs(m[1][0]) > kIdentityEps) return 0;
-    if (abs(m[1][2]) > kIdentityEps) return 0;
-    if (abs(m[2][0]) > kIdentityEps) return 0;
-    if (abs(m[2][1]) > kIdentityEps) return 0;
-    if (abs(m[3][0]) > kIdentityEps) return 0;
-    if (abs(m[3][1]) > kIdentityEps) return 0;
-    if (abs(m[3][2]) > kIdentityEps) return 0;
+    if (fabs(m[0][0] - 1.0f) > kIdentityEps) return 0;
+    if (fabs(m[1][1] - 1.0f) > kIdentityEps) return 0;
+    if (fabs(m[2][2] - 1.0f) > kIdentityEps) return 0;
+    if (fabs(m[0][1]) > kIdentityEps) return 0;
+    if (fabs(m[0][2]) > kIdentityEps) return 0;
+    if (fabs(m[1][0]) > kIdentityEps) return 0;
+    if (fabs(m[1][2]) > kIdentityEps) return 0;
+    if (fabs(m[2][0]) > kIdentityEps) return 0;
+    if (fabs(m[2][1]) > kIdentityEps) return 0;
+    if (fabs(m[3][0]) > kIdentityEps) return 0;
+    if (fabs(m[3][1]) > kIdentityEps) return 0;
+    if (fabs(m[3][2]) > kIdentityEps) return 0;
     return 1;
 }

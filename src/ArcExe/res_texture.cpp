@@ -125,14 +125,20 @@ bool CSprRes::Load(const char* name)
     for (int i = 0; i < m_count; i++)
     {
         memory.Read(&sprSize, 4);
+        // BUG-GFX-005: reject frames larger than 256x256 (64 KB) before reading into rawData.
+        if (sprSize.w > 256 || sprSize.h > 256 || (DWORD)sprSize.w * sprSize.h > 0x10000)
+        {
+            ShowError("Illegal File Format");
+            ShowError(name);
+            memory.Free();
+            return false;
+        }
         CSprFrame* sprFrame = new CSprFrame;
         sprFrame->m_width = sprSize.w;
         sprFrame->m_height = sprSize.h;
 
         WORD* pix = new WORD[sprFrame->m_width * sprFrame->m_height];
 
-        // Bug: w x h is not checked against the 64 KB buffer, so
-        // a sprFrame larger than 65536 pix overruns the stack.
         BYTE rawData[0x10000];
         memory.Read(rawData, sprFrame->m_width * sprFrame->m_height);
 

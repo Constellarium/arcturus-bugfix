@@ -488,8 +488,10 @@ void CSession::SupportMagic(int srcIndex, int srcIsPlayer, int dstIndex, int dst
     // spell twice. srcIndex is always read as a party slot, even for an
     // enemy caster (bug).
     int times = 1;
-    if (g_itemTable.GetItem(m_chars[m_party[srcIndex]].GetAccessory1())->m_key == "\xbc\xf6\xbc\xfa\xc0\xe5\xb0\xa9"
-        || g_itemTable.GetItem(m_chars[m_party[srcIndex]].GetAccessory2())->m_key == "\xbc\xf6\xbc\xfa\xc0\xe5\xb0\xa9")
+    // BUG-BATTLE-006: surgical gloves are checked on the wrong caster when an enemy heals.
+    if (srcIsPlayer
+        && (g_itemTable.GetItem(m_chars[m_party[srcIndex]].GetAccessory1())->m_key == "\xbc\xf6\xbc\xfa\xc0\xe5\xb0\xa9"
+            || g_itemTable.GetItem(m_chars[m_party[srcIndex]].GetAccessory2())->m_key == "\xbc\xf6\xbc\xfa\xc0\xe5\xb0\xa9"))
         times = 2;
 
     for (int i = 0; i < times; i++) {
@@ -614,22 +616,15 @@ void CSession::MagicEffect(int srcIndex, int srcIsPlayer, int dstIndex, int dstI
         srcActor = m_chars[m_party[srcIndex]].m_battleObj;
         // Stat 9 of the weapon: the element of the caster's attacks.
         casterElement = g_itemTable.GetItem(m_chars[m_party[srcIndex]].GetWeapon())->Get(9);
-        // The checks look at the caster's current target, not at
-        // dstIndex (bug).
-        if (srcActor->m_target != NULL) {
-            if (srcActor->m_target->m_isParty) {
-                // Only Resurrection works on a fallen party member.
-                if (srcActor->m_target->m_state == 0x272B) {
-                    if (g_magicTable.GetMagicTypeInfo(spell)->name != "\xb8\xae\xc0\xfa\xb7\xba\xbc\xc7")
-                        return;
-                }
-            } else if (srcActor->m_target->m_state == 0x272B)
-                return;
-        }
     } else {
         srcActor = m_enemies[srcIndex].m_battleObj;
         casterElement = m_enemies[srcIndex].m_element;
-        if (srcActor->m_target != NULL && srcActor->m_target->m_state == 0x272B)
+    }
+    // BUG-BATTLE-024: the spell's dead-target check looks at the caster's target, not at the fighter being hit.
+    CBattleActor* hitActor = dstIsPlayer ? DST_CHAR.m_battleObj : DST_ENEMY.m_battleObj;
+    if (hitActor != NULL && hitActor->m_state == 0x272B) {
+        if (!srcIsPlayer || !dstIsPlayer
+            || g_magicTable.GetMagicTypeInfo(spell)->name != "\xb8\xae\xc0\xfa\xb7\xba\xbc\xc7")
             return;
     }
 
@@ -1038,7 +1033,10 @@ void CSession::ForgetMagic(int charId, std::string name)
         ShowError("\xb8\xc5\xc1\xf7\xb8\xc7\xc0\xcc \xbe\xc6\xb4\xd5\xb4\xcf\xb4\xd9");
         return;
     }
-    m_chars[charId].m_learned[g_magicTable.Find(name.c_str())] = 0;
+    // BUG-BATTLE-025: forgetting an unknown spell writes m_learned[-1].
+    int spellId = g_magicTable.Find(name.c_str());
+    if (spellId >= 0)
+        m_chars[charId].m_learned[spellId] = 0;
 }
 
 // magic defence: the final defence of a party member, the
@@ -1158,7 +1156,8 @@ int CSession::MagicDamage(int srcIndex, int srcIsPlayer, int dstIndex, int dstIs
     srcElem = g_magicTable.GetMagicTypeInfo(spell)->element;
     vicElement = DefenseElement(dstIndex, dstIsPlayer);
     result = ElementDamage(result, srcElem, vicElement);
-    if (m_chars[m_party[dstIndex]].m_flag6F8 && srcElem == 3)
+    // BUG-BATTLE-044: spell damage reads a party flag for enemy targets.
+    if (dstIsPlayer && m_chars[m_party[dstIndex]].m_flag6F8 && srcElem == 3)
         result /= 2;
     // 7. Height, a random spread of -10 % .. +10 %, the level boost, and
     // the enemy divisor.
@@ -1260,7 +1259,8 @@ int CSession::WeakestMagic(int index, int isPlayer)
         int power;
         int choice;
         int i;
-        power = 0;      // BUG-BATTLE-026: should be 10000 as above
+        // BUG-BATTLE-026: the weakest-spell search never finds an enemy spell.
+        power = 10000;
         choice = -1;
         for (i = 0; i < 5; i++) {
             if (m_enemies[index].m_isMagic[i]

@@ -599,9 +599,10 @@ int CBattlePlayer::StateStep(int state)
 #else
             PlayWave("darigi.wav");
 #endif
-        FaceTo(m_walkTarget->m_pos.x, m_walkTarget->m_pos.x);
+        // BUG-BATTLE-003: move2 passes the destination's x coordinate twice instead of (x, z).
+        FaceTo(m_walkTarget->m_pos.x, m_walkTarget->m_pos.z);
         Walk(g_session.ScaleSpeed(0.7f, m_slot, m_isParty));
-        if (Distance2d(m_walkTarget->m_pos.x, m_walkTarget->m_pos.x) < 2.0f
+        if (Distance2d(m_walkTarget->m_pos.x, m_walkTarget->m_pos.z) < 2.0f
             || m_stuckTicks > 55 || (m_tick > 300 && m_bounced))
             ChangeState(10000);
         break;
@@ -706,9 +707,8 @@ int CBattlePlayer::StateStep(int state)
                 ChangeState(0x2737);
         } else if (m_state == 0x2717) {
             if (m_tick > 10) {
-                // the stun guard, read from the record indexed by the
-                // battle slot instead of m_char (bug)
-                if (g_session.m_chars[m_slot].m_flag6FC)
+                // BUG-BATTLE-041: the heavy-hit stun guard reads the record indexed by the battle slot.
+                if (m_char && m_char->m_flag6FC)
                     ChangeState(0x2737);
                 else
                     ChangeState(0x2738);
@@ -1298,9 +1298,8 @@ void CBattlePlayer::Message(CActor* sender, int msg, int a, int b, int c)
     case 0x2744:
         if (m_1DC)
             m_1DC--;
-        // The second test is the constant 0x2749, always true; the state
-        // test m_state == 0x2749 was meant (bug).
-        if (m_1DC == 0 && 0x2749)
+        // BUG-BATTLE-042: releasing the hold tests a constant instead of the hold state.
+        if (m_1DC == 0 && m_state == 0x2749)
             ChangeState(0x274A);
         break;
     case 0x2727: {
@@ -5632,8 +5631,9 @@ int CBattleCeline::StateStep(int state)
         if (m_target) {
             FaceTo(m_destX, m_destZ);
             Walk(g_session.ScaleSpeed(0.7f, m_slot, m_isParty));
+            // BUG-BATTLE-043: Celine's dash 0x2766 enters 0x2754 instead of her finisher 0x2767.
             if (Distance2d(m_destX, m_destZ) < 10.0f)
-                ChangeState(0x2754);
+                ChangeState(0x2767);
         }
         if (m_tick > 300)
             ChangeState(10000);

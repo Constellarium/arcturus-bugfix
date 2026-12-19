@@ -114,16 +114,38 @@ bool CAviPlayer::Open(const char* file)
     if (m_info.dwSuggestedBufferSize)
         m_inSize = m_info.dwSuggestedBufferSize;
 
+    // BUG-GFX-012: reject movies wider than 320 or taller than 256 that cannot fit the two 256x256 decals.
+    if (m_outFormat->bV4Width <= 0 || m_outFormat->bV4Width > 320
+        || m_outFormat->bV4Height <= 0 || m_outFormat->bV4Height > 256)
+    {
+        ShowError("Unsupported AVI dimensions");
+        free(m_inFormat);
+        m_inFormat = NULL;
+        free(m_outFormat);
+        m_outFormat = NULL;
+        m_left.Release();
+        m_right.Release();
+        AVIStreamRelease(m_stream);
+        m_stream = NULL;
+        return false;
+    }
+
     m_hic = ICLocate(ICTYPE_VIDEO, m_info.fccHandler, m_inFormat,
                      (LPBITMAPINFOHEADER)m_outFormat, ICMODE_DECOMPRESS);
     if (m_hic == NULL)
     {
-        // Bug: the stream, the two formats and the two decals
-        // stay allocated. m_playing is 0, so neither the next Open nor
-        // the destructor calls Stop to release them.
+        // BUG-GFX-011: release the stream, format blocks and decals on ICLocate failure.
         // "Error: the codec is not installed"
         ShowError("\xbf\xc0\xb7\xf9 : \xc4\xda\xb5\xa6\xc0\xcc "
                   "\xbc\xb3\xc4\xa1\xb5\xc7\xbe\xee\xc0\xd6\xc1\xf6 \xbe\xca\xc0\xbd");
+        free(m_inFormat);
+        m_inFormat = NULL;
+        free(m_outFormat);
+        m_outFormat = NULL;
+        m_left.Release();
+        m_right.Release();
+        AVIStreamRelease(m_stream);
+        m_stream = NULL;
         return false;
     }
 
@@ -251,25 +273,33 @@ HRESULT CAviPlayer::DecodeFrame()
     dst = (WORD*)ddsd.lpSurface;
     dstPitch = (WORD)ddsd.lPitch;
 
-    // Bug: 160 columns of every decoded row are copied, with no
-    // check against the movie's width or the texture's 256 rows.
-    for (rows = 0; rows < m_outFormat->bV4Height; rows++)
+    // BUG-GFX-012: clamp copied rows to 256 and copied columns to the movie width.
+    int maxRows = m_outFormat->bV4Height < 256 ? m_outFormat->bV4Height : 256;
+    int leftCols = m_outFormat->bV4Width < 160 ? m_outFormat->bV4Width : 160;
+    int rightCols = m_outFormat->bV4Width > 160 ? m_outFormat->bV4Width - 160 : 0;
+    if (rightCols > 160)
+        rightCols = 160;
+
+    if (leftCols > 0)
     {
-        if (rgb15)
+        for (rows = 0; rows < maxRows; rows++)
         {
-            src = (WORD*)m_outBuf + m_stride * rows / sizeof(WORD);
-            dst = (WORD*)ddsd.lpSurface + dstPitch * rows / sizeof(WORD);
-            for (int x = 0; x < 160; x++)
+            if (rgb15)
             {
-                WORD p = *src++;
-                *dst++ = (p & 0x1F) | ((p & 0xFFC0) >> 1);
+                src = (WORD*)m_outBuf + m_stride * rows / sizeof(WORD);
+                dst = (WORD*)ddsd.lpSurface + dstPitch * rows / sizeof(WORD);
+                for (int x = 0; x < leftCols; x++)
+                {
+                    WORD p = *src++;
+                    *dst++ = (p & 0x1F) | ((p & 0xFFC0) >> 1);
+                }
             }
-        }
-        else
-        {
-            memcpy(dst, src, 160 * sizeof(WORD));
-            src += m_stride / sizeof(WORD);
-            dst += dstPitch / sizeof(WORD);
+            else
+            {
+                memcpy(dst, src, leftCols * sizeof(WORD));
+                src += m_stride / sizeof(WORD);
+                dst += dstPitch / sizeof(WORD);
+            }
         }
     }
 
@@ -288,23 +318,26 @@ HRESULT CAviPlayer::DecodeFrame()
     dst = (WORD*)ddsd.lpSurface;
     dstPitch = (WORD)ddsd.lPitch;
 
-    for (rows = 0; rows < m_outFormat->bV4Height; rows++)
+    if (rightCols > 0)
     {
-        if (rgb15)
+        for (rows = 0; rows < maxRows; rows++)
         {
-            src = (WORD*)m_outBuf + m_stride * rows / sizeof(WORD) + 160;
-            dst = (WORD*)ddsd.lpSurface + dstPitch * rows / sizeof(WORD);
-            for (int x = 0; x < 160; x++)
+            if (rgb15)
             {
-                WORD p = *src++;
-                *dst++ = (p & 0x1F) | ((p & 0xFFC0) >> 1);
+                src = (WORD*)m_outBuf + m_stride * rows / sizeof(WORD) + 160;
+                dst = (WORD*)ddsd.lpSurface + dstPitch * rows / sizeof(WORD);
+                for (int x = 0; x < rightCols; x++)
+                {
+                    WORD p = *src++;
+                    *dst++ = (p & 0x1F) | ((p & 0xFFC0) >> 1);
+                }
             }
-        }
-        else
-        {
-            memcpy(dst, src + 160, 160 * sizeof(WORD));
-            src += m_stride / sizeof(WORD);
-            dst += dstPitch / sizeof(WORD);
+            else
+            {
+                memcpy(dst, src + 160, rightCols * sizeof(WORD));
+                src += m_stride / sizeof(WORD);
+                dst += dstPitch / sizeof(WORD);
+            }
         }
     }
 

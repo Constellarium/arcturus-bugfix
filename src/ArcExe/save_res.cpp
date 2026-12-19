@@ -19,13 +19,18 @@ CSaveReader::CSaveReader(const char* path)
     m_start = 0;
     m_pos = 0;
     m_read = 0;
+    m_size = 0;
+    // BUG-SAVE-011: the reader does not check that the file opened.
     m_file = fopen(path, "rb");
-    fread(&m_size, 4, 1, m_file);
+    if (m_file)
+        fread(&m_size, 4, 1, m_file);
 }
 
 CSaveReader::~CSaveReader()
 {
-    fclose(m_file);
+    // BUG-SAVE-011: the reader does not check that the file opened.
+    if (m_file)
+        fclose(m_file);
 }
 
 // Decodes one group (a flag byte and up to eight items) into the ring.
@@ -105,9 +110,13 @@ CSaveWriter::CSaveWriter(const char* path)
 
 CSaveWriter::~CSaveWriter()
 {
-    fwrite(&m_size, 4, 1, m_file);
-    Compress();
-    fclose(m_file);
+    // BUG-SAVE-011: the writer does not check that the file opened.
+    if (m_file)
+    {
+        fwrite(&m_size, 4, 1, m_file);
+        Compress();
+        fclose(m_file);
+    }
     for (unsigned i = 0; i < 256; i++)
     {
         if (m_blocks[i])
@@ -134,10 +143,14 @@ void CSaveWriter::Write(const BYTE* src, int n)
     done = 0;
     while (n > 0)
     {
+        // BUG-SAVE-012: the save writer indexes past its 256 blocks.
+        int blk = m_size / 5000;
+        if (blk >= 256)
+            break;
         chunk = min(5000 - m_size % 5000, n);
-        if (!m_blocks[m_size / 5000])
-            m_blocks[m_size / 5000] = new BYTE[5000];
-        memcpy(m_blocks[m_size / 5000] + m_size % 5000, src + done, chunk);
+        if (!m_blocks[blk])
+            m_blocks[blk] = new BYTE[5000];
+        memcpy(m_blocks[blk] + m_size % 5000, src + done, chunk);
         m_size += chunk;
         n -= chunk;
         done += chunk;

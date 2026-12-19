@@ -47,13 +47,21 @@ int CMemFile::Load(CDataFile* file)
     return 0;
 }
 
-// Both ends of the requested range are checked. The start must lie inside
-// the data (0 <= begin < size), so even a read of 0 bytes fails when the
-// position is at the end (bug).
+// BUG-RES-013: allow a 0-byte read when m_pos is at m_size.
 int CMemFile::Read(void* lpBuf, UINT nCount)
 {
     int begin = m_pos;
     int end = m_pos + nCount;
+    if (nCount == 0)
+    {
+        if (begin < 0 || begin > m_size)
+        {
+            ShowError("Error 1 in CMemFile :: Read(void* lpBuf, UINT nCount)");
+            ShowError(m_name.c_str());
+            return 0;
+        }
+        return 1;
+    }
     if (begin < 0 || begin >= m_size)
     {
         ShowError("Error 1 in CMemFile :: Read(void* lpBuf, UINT nCount)");

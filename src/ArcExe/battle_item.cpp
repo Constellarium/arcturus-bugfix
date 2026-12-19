@@ -162,7 +162,8 @@ void CBattleItem::Init(CBattleActor* user, CBattleActor* target, int item)
         m_row = 0;
     else if (key == "\xbe\xc6\xc5\xa9\xb8\xae\xbd\xba") // Acris
         m_row = 1;
-    else if (key == "\xc3\xe0\xc1\xa6\xbf\xeb\xc6\xf8\xc1\xd7") // festival firecracker (the table has an underscore)
+    // BUG-BATTLE-021: mistyped item name in battle throw lookup.
+    else if (key == "\xc3\xe0\xc1\xa6\xbf\xeb_\xc6\xf8\xc1\xd7")
         m_row = 2;
     else if (key == "\xba\xce\xb8\xde\xb6\xfb")        // boomerang
         m_row = 3;
@@ -306,11 +307,12 @@ void CBattleItem::Init(CBattleActor* user, CBattleActor* target, int item)
         m_row = 72;
     else if (key == "\xbe\xd6\xc7\xc3\xc6\xc4\xc0\xcc") // apple pie
         m_row = 73;
-    else if (key == "\xc7\xc7\xc1\xee\xb8\xd3\xc7\xc9") // "pijeu" muffin (sic)
+    // BUG-BATTLE-021: mistyped item names make cheese muffin, chocolate-chip cookie and sable fly as an orange.
+    else if (key == "\xc4\xa1\xc1\xee\xb8\xd3\xc7\xc9")
         m_row = 74;
-    else if (key == "\xc3\xca\xc4\xda\xc4\xa8\xc4\xed\xc5\xb0") // chocolate-chip cookie (spelled differently in the table)
+    else if (key == "\xc3\xdd\xc4\xda\xc4\xa8\xc4\xed\xc5\xb0")
         m_row = 75;
-    else if (key == "\xbb\xfe\xba\xea\xb7\xb9")        // sable (spelled differently in the table)
+    else if (key == "\xbb\xe7\xba\xea\xb7\xb9")
         m_row = 76;
     else if (key == "\xbe\xc6\xc7\xc1\xb8\xae\xb2\xb2\xb4\xc0") // africaine
         m_row = 77;

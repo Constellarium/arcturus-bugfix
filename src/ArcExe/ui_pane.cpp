@@ -733,8 +733,8 @@ void UIItemPane::Notify(UIObject* sender, int code, int a, int b)
                     strcat(path, "item\\");
                     SetCurrentDir(path);
                     std::string zone = g_itemTable.m_items[a]->m_key + ".txt";
-                    // Bug: no early exit after the error.
-                    if (!file.Open(zone.c_str(), 0))
+                    // BUG-RES-009: skip reading the book when the file failed to open.
+                    if (!file.Open(zone.c_str(), 0)) {
 #if defined(ARC_FAMILY_2001)
                         // The 2001 family uses the English " Open Error";
                         // the Korean text is not in the image.
@@ -742,15 +742,24 @@ void UIItemPane::Notify(UIObject* sender, int code, int a, int b)
 #else
                         ShowError((zone + E3_TEXT(" \xc6\xc4\xc0\xcf\xbf\xad\xb1\xe2\xbf\xa1\xb7\xaf", " Open Error")).c_str());  //  파일열기에러
 #endif
+                        break;
+                    }
+                    // BUG-RES-031, BUG-RES-032: guard oversized/failed book allocation and keep buf so delete[] frees it.
                     int tmp = file.Size();
+                    if (tmp < 0 || tmp > 1024 * 1024) {
+                        file.Close();
+                        break;
+                    }
                     buf = new char[tmp + 1];
+                    if (!buf) {
+                        file.Close();
+                        break;
+                    }
                     file.Read(buf, tmp);
                     file.Close();
                     buf[tmp] = 0;
+                    {
                     std::istrstream aux(buf);
-                    // Bug: the buffer pointer is dropped here, so the
-                    // delete below frees nothing.
-                    buf = 0;
                     while (aux) {
                         char line[1024];
                         aux.getline(line, 0x400);
@@ -761,11 +770,14 @@ void UIItemPane::Notify(UIObject* sender, int code, int a, int b)
                         for (int i = 0; i < count; i++) {
                             std::string tag = GetTag(line, i);
                             int cur = g_scrapDict.Find(tag);
-                            if (g_session.m_scrapDiary[cur] < 1)
+                            // BUG-DIARY-001: an unknown <%keyword%> gives -1.
+                            if (cur >= 0 && g_session.m_scrapDiary[cur] < 1)
                                 g_session.SetScrap(cur, 1);
                         }
                     }
-                    delete buf;
+                    }
+                    // BUG-MEM-001, BUG-RES-032: free the book buffer after the istrstream closes.
+                    delete[] buf;
                     buf = 0;
                 }
             } else if (type == 7 || type == 8 || type == 0xb) {
@@ -861,8 +873,8 @@ void UIItemPane::Notify(UIObject* sender, int code, int a, int b)
                     strcat(path, "item\\");
                     SetCurrentDir(path);
                     std::string zone = g_itemTable.m_items[a]->m_key + ".txt";
-                    // Bug: no early exit after the error.
-                    if (!file.Open(zone.c_str(), 0))
+                    // BUG-RES-009: skip reading the book when the file failed to open.
+                    if (!file.Open(zone.c_str(), 0)) {
 #if defined(ARC_FAMILY_2001)
                         // The 2001 family uses the English " Open Error";
                         // the Korean text is not in the image.
@@ -870,15 +882,24 @@ void UIItemPane::Notify(UIObject* sender, int code, int a, int b)
 #else
                         ShowError((zone + E3_TEXT(" \xc6\xc4\xc0\xcf\xbf\xad\xb1\xe2\xbf\xa1\xb7\xaf", " Open Error")).c_str());  //  파일열기에러
 #endif
+                        break;
+                    }
+                    // BUG-RES-031, BUG-RES-032: guard oversized/failed book allocation and keep buf so delete[] frees it.
                     int tmp = file.Size();
+                    if (tmp < 0 || tmp > 1024 * 1024) {
+                        file.Close();
+                        break;
+                    }
                     buf = new char[tmp + 1];
+                    if (!buf) {
+                        file.Close();
+                        break;
+                    }
                     file.Read(buf, tmp);
                     file.Close();
                     buf[tmp] = 0;
+                    {
                     std::istrstream aux(buf);
-                    // Bug: the buffer pointer is dropped here, so the
-                    // delete below frees nothing.
-                    buf = 0;
                     while (aux) {
                         char line[1024];
                         aux.getline(line, 0x400);
@@ -889,11 +910,14 @@ void UIItemPane::Notify(UIObject* sender, int code, int a, int b)
                         for (int i = 0; i < count; i++) {
                             std::string tag = GetTag(line, i);
                             int cur = g_scrapDict.Find(tag);
-                            if (g_session.m_scrapDiary[cur] < 1)
+                            // BUG-DIARY-001: an unknown <%keyword%> gives -1.
+                            if (cur >= 0 && g_session.m_scrapDiary[cur] < 1)
                                 g_session.SetScrap(cur, 1);
                         }
                     }
-                    delete buf;
+                    }
+                    // BUG-MEM-001, BUG-RES-032: free the book buffer after the istrstream closes.
+                    delete[] buf;
                     buf = 0;
                 }
             } else if (a != -1) {

@@ -8,6 +8,7 @@
 // of the saved one, the game returns to the field (state 0).
 
 #include "Common.h"
+#include <math.h>
 #include "App.h"
 #include "Input.h"
 #include "Controller.h"
@@ -87,20 +88,38 @@ void CArcturusFrame::UpdateOverview()
 #endif
     }
 
-    // On the way back: count the frames, and return to the field when
-    // the pitch is close to the saved one.
+    // BUG-CAM-003: return to the field only once both the pitch and the
+    // look-at target have glided to the normal 50-unit field clamp.
     if (m_overviewTime != -1.0f)
     {
+        CArcturusView* view = (CArcturusView*)GetView();
         m_overviewTime += 1.0f;
-        if (((CArcturusView*)GetView())->GetPitch() - 0.5f < m_savedPitch
-            && ((CArcturusView*)GetView())->GetPitch() + 0.5f > m_savedPitch)
+        if (view->GetPitch() - 0.5f < m_savedPitch
+            && view->GetPitch() + 0.5f > m_savedPitch)
         {
-            ChangeState(0);
-            return;
+            bool targetReached = true;
+            if (view->m_follow)
+            {
+                CVector goal = view->m_follow->m_pos;
+                goal.x = max(goal.x, m_minX + 50.0f);
+                goal.x = min(goal.x, m_maxX - 50.0f);
+                goal.z = max(goal.z, m_minZ + 50.0f);
+                goal.z = min(goal.z, m_maxZ - 50.0f);
+                CVector cur = view->GetTarget();
+                if (fabs(cur.x - goal.x) >= 1.0f || fabs(cur.z - goal.z) >= 1.0f)
+                    targetReached = false;
+            }
+            if (targetReached || m_overviewTime > 120.0f)
+            {
+                ChangeState(0);
+                return;
+            }
         }
     }
 
-    ((CArcturusView*)GetView())->UpdateField();
+    // BUG-CAM-003: glide with the normal 50-unit field margin while exiting overview.
+    ((CArcturusView*)GetView())->UpdateField(
+        m_overviewTime != -1.0f ? 50.0f : 150.0f);
     UpdateEffects();
 
     if (WaitFrame())

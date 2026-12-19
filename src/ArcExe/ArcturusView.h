@@ -40,7 +40,8 @@ public:
 #ifndef ARC_FAMILY_2001
     void SetYawNow(float yaw) { m_goal.yaw = yaw; m_cur.yaw = yaw; }
 #endif
-    void UpdateField();                             // 004A740D
+    // BUG-CAM-003: allow exiting overview to glide with the 50-unit field margin.
+    void UpdateField(float edgeMargin = 150.0f);    // 004A740D
     // Keep a copy of both poses, and put it back.
     void SavePose();                                // 004A7781
     void RestorePose();                             // 004A77B6

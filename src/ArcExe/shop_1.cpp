@@ -44,42 +44,37 @@ void CShopList::Load(int number)
     int unused = 1;                     // set and never read
 
     m_count = 0;
+    // BUG-UI-002: check it != end() before every split in CShopList::Load.
     std::vector<std::string>::iterator it = g_shopText.m_lines.begin();
-    args.Split(it->c_str());
-    while (args.size() == 0)
+    std::vector<std::string>::iterator end = g_shopText.m_lines.end();
+    while (it != end)
     {
-        it++;
         args.Split(it->c_str());
+        if (args.size() >= 2 && args[0] == "#shop" && atoi(args[1].c_str()) == number)
+            break;
+        it++;
     }
-
-    while (args[0] != "#shop" || atoi(args[1].c_str()) != number)
+    if (it == end)
     {
-        it++;
-        // Bug: the it is split before the end check, so the
-        // last pass reads the slot past the end of the it list.
-        args.Split(it->c_str());
-        if (it == g_shopText.m_lines.end())
-        {
-            // "There is no shop with that number."
-            MessageBoxA(g_hWnd,
-                "\xc7\xd8\xb4\xe7 \xb9\xf8\xc8\xa3\xc0\xc7 "
-                "\xbb\xf3\xc1\xa1\xc0\xcc \xbe\xf8\xbd\xc0\xb4\xcf\xb4\xd9.",
-                "Shop Load Error", 0);
-            return;
-        }
-        // Bug: no end check while skipping empty lines.
-        while (args.size() == 0)
-        {
-            it++;
-            args.Split(it->c_str());
-        }
+        // "There is no shop with that number."
+        MessageBoxA(g_hWnd,
+            "\xc7\xd8\xb4\xe7 \xb9\xf8\xc8\xa3\xc0\xc7 "
+            "\xbb\xf3\xc1\xa1\xc0\xcc \xbe\xf8\xbd\xc0\xb4\xcf\xb4\xd9.",
+            "Shop Load Error", 0);
+        return;
     }
 
     it++;
-    args.Split(it->c_str());
-    // Bug: a block without "#end" runs off the end of the list.
-    while (args[0] != "#end")
+    while (it != end)
     {
+        args.Split(it->c_str());
+        if (args.size() == 0)
+        {
+            it++;
+            continue;
+        }
+        if (args[0] == "#end")
+            break;
         if (args.size() == 1)
         {
             m_names.push_back(args[0]);
@@ -93,7 +88,6 @@ void CShopList::Load(int number)
             m_count++;
         }
         it++;
-        args.Split(it->c_str());
     }
 }
 
@@ -121,50 +115,39 @@ void CLibraryList::Load(int number)
     int unused = 1;                     // set and never read
 
     m_count = 0;
+    // BUG-UI-002: check it != end() before every split in CLibraryList::Load.
     std::vector<std::string>::iterator it = g_libraryText.m_lines.begin();
-    args.Split(it->c_str());
-    while (args.size() == 0)
+    std::vector<std::string>::iterator end = g_libraryText.m_lines.end();
+    while (it != end)
     {
-        it++;
         args.Split(it->c_str());
+        if (args.size() >= 2 && args[0] == "#library" && atoi(args[1].c_str()) == number)
+            break;
+        it++;
     }
-
-    while (args[0] != "#library" || atoi(args[1].c_str()) != number)
+    if (it == end)
     {
-        it++;
-        // Bug: split before the end check, as in the shop.
-        args.Split(it->c_str());
-        if (it == g_libraryText.m_lines.end())
-        {
-            // "There is no library with that number."
-            ShowError("\xc7\xd8\xb4\xe7 \xb9\xf8\xc8\xa3\xc0\xc7 "
-                      "\xb5\xb5\xbc\xad\xb0\xfc\xc0\xcc "
-                      "\xbe\xf8\xbd\xc0\xb4\xcf\xb4\xd9.");
-            return;
-        }
-        while (args.size() == 0)
-        {
-            it++;
-            args.Split(it->c_str());
-        }
+        // "There is no library with that number."
+        ShowError("\xc7\xd8\xb4\xe7 \xb9\xf8\xc8\xa3\xc0\xc7 "
+                  "\xb5\xb5\xbc\xad\xb0\xfc\xc0\xcc "
+                  "\xbe\xf8\xbd\xc0\xb4\xcf\xb4\xd9.");
+        return;
     }
 
     it++;
-    args.Split(it->c_str());
-    while (args[0] != "#end")
+    while (it != end)
     {
-        if (args.size() == 1)
-        {
-            m_names.push_back(args[0]);
-            m_count++;
-        }
-        else
-        {
-            m_names.push_back(args[0]);
-            m_count++;
-        }
-        it++;
         args.Split(it->c_str());
+        if (args.size() == 0)
+        {
+            it++;
+            continue;
+        }
+        if (args[0] == "#end")
+            break;
+        m_names.push_back(args[0]);
+        m_count++;
+        it++;
     }
 }
 
@@ -236,8 +219,6 @@ void CShopView::Filter(int category)
     {
         for (i = 0; i < g_shopList.m_count; i++)
         {
-            // Bug: an unknown key gives id -1, and the next
-            // line reads m_items[-1].
 #if defined(ARC_FAMILY_2001)
             // In the 2001 family `id` is declared in the loop, so its
             // stack slot is shared.
@@ -245,7 +226,8 @@ void CShopView::Filter(int category)
 #else
             id = g_itemTable.FindKey(g_shopList.m_names[i].c_str());
 #endif
-            if (g_itemTable.m_items[id]->m_type == types[k])
+            // BUG-ITEM-002: a shop entry with an unknown item key reads item -1.
+            if (id >= 0 && g_itemTable.m_items[id]->m_type == types[k])
             {
 #if defined(ARC_FAMILY_2001)
                 // The 2001 family shows the shop list's own key string

@@ -52,7 +52,8 @@ CSaveList::~CSaveList()
 
 int CSaveList::ReadIndex()
 {
-    char indexPath[100];
+    // BUG-SAVE-015: the save path overflows its stack buffer when the folder path is long.
+    char indexPath[MAX_PATH];
     sprintf(indexPath, "%s..\\Save\\index.sav", g_dataPath);
     FILE* file = fopen(indexPath, "rb");
     if (file == NULL)
@@ -61,10 +62,16 @@ int CSaveList::ReadIndex()
     int idx = 0;
     int numRecords;
     CSaveRecord desc;
-    fread(&numRecords, 4, 1, file);
+    // BUG-SAVE-006: stop reading index.sav when fread returns short.
+    if (fread(&numRecords, 4, 1, file) != 1 || numRecords < 0)
+    {
+        fclose(file);
+        return 0;
+    }
     while (idx < numRecords)
     {
-        fread(&desc, 100, 1, file);
+        if (fread(&desc, 100, 1, file) != 1)
+            break;
         m_list.push_back(desc);
         idx++;
         m_count++;
@@ -76,7 +83,8 @@ int CSaveList::ReadIndex()
 int CSaveList::WriteIndex()
 {
     CSaveRecord desc;
-    char indexPath[100];
+    // BUG-SAVE-015: the save path overflows its stack buffer when the folder path is long.
+    char indexPath[MAX_PATH];
     sprintf(indexPath, "%s..\\Save\\index.sav", g_dataPath);
     FILE* file = fopen(indexPath, "wb");
     if (file == NULL)
@@ -101,16 +109,17 @@ int CSaveList::WriteIndex()
 
 void CSaveList::Save(CRC* capture, int isNew)
 {
-    char folder[80];
-    char path[80];          // BUG-SAVE-015: overflows at 80 characters (notes/game/ArcExe/bugs.md)
+    // BUG-SAVE-015: the save path overflows its stack buffer when the folder path is long.
+    char folder[MAX_PATH];
+    char path[MAX_PATH];
     sprintf(folder, "%s..\\", g_dataPath);
 
     // Describe the save for the list.
     CSaveRecord record;
-    strcpy(record.m_map, g_session.m_snapshotMap.c_str());
-    // Bug: the same name again into the 20-byte field, so a
-    // map name of 20 characters or more runs into m_party.
-    strcpy(record.m_mapShort, g_session.m_snapshotMap.c_str());
+    // BUG-SAVE-007: the index.sav record copies the map name past its 20-byte field.
+    memset(&record, 0, sizeof(record));
+    strncpy(record.m_map, g_session.m_snapshotMap.c_str(), sizeof(record.m_map) - 1);
+    strncpy(record.m_mapShort, g_session.m_snapshotMap.c_str(), sizeof(record.m_mapShort) - 1);
     record.m_partySize = g_session.m_partySize;
     for (int i = 0; i < record.m_partySize; i++)
     {
@@ -124,7 +133,22 @@ void CSaveList::Save(CRC* capture, int isNew)
 
     if (isNew)
     {
-        // Bug: two saves in the same second get the same name.
+        // BUG-SAVE-008: avoid filename collision when two saves share the same play-time second.
+        for (;;)
+        {
+            bool clash = false;
+            for (std::list<CSaveRecord>::iterator chk = m_list.begin(); chk != m_list.end(); chk++)
+            {
+                if (chk->m_playTime == record.m_playTime)
+                {
+                    clash = true;
+                    break;
+                }
+            }
+            if (!clash)
+                break;
+            record.m_playTime++;
+        }
         sprintf(path, "%sSave\\%d.sav", folder, record.m_playTime);
         g_session.SaveGame(path);
         sprintf(path, "%sSave\\%d.srs", folder, record.m_playTime);
@@ -147,6 +171,22 @@ void CSaveList::Save(CRC* capture, int isNew)
                 sprintf(path, "%sSave\\%d.srs", folder, it->m_playTime);
                 remove(path);
 
+                // BUG-SAVE-008: avoid filename collision with any other save in the list.
+                for (;;)
+                {
+                    bool clash = false;
+                    for (std::list<CSaveRecord>::iterator chk = m_list.begin(); chk != m_list.end(); chk++)
+                    {
+                        if (chk != it && chk->m_playTime == record.m_playTime)
+                        {
+                            clash = true;
+                            break;
+                        }
+                    }
+                    if (!clash)
+                        break;
+                    record.m_playTime++;
+                }
                 sprintf(path, "%sSave\\%d.sav", folder, record.m_playTime);
                 g_session.SaveGame(path);
                 sprintf(path, "%sSave\\%d.srs", folder, record.m_playTime);
@@ -174,8 +214,9 @@ void CSaveList::Save(CRC* capture, int isNew)
 
 void CSaveList::Load()
 {
-    char folder[80];
-    char path[80];          // BUG-SAVE-015: overflows at 80 characters (notes/game/ArcExe/bugs.md)
+    // BUG-SAVE-015: the save path overflows its stack buffer when the folder path is long.
+    char folder[MAX_PATH];
+    char path[MAX_PATH];
     sprintf(folder, "%s..\\", g_dataPath);
     if (m_selected == -1)
         return;
@@ -198,11 +239,10 @@ void CSaveList::Load()
             fclose(file);
 
             bool loaded = g_session.LoadGame(path);
-            g_session.m_lastSaveSlot = m_selected;
-            // Bug: both branches return the same way, so the
-            // caller never learns that the load failed.
+            // BUG-SAVE-009: a failed load still changes the last save slot.
             if (!loaded)
                 return;
+            g_session.m_lastSaveSlot = m_selected;
             return;
         }
         iter++;
@@ -215,10 +255,9 @@ void CSaveList::Load()
 
 void CSaveList::Delete()
 {
-    char folder[80];
-    char path[80];          // BUG-SAVE-015: overflows at 80 characters (notes/game/ArcExe/bugs.md)
-    // A different format from the other functions ("\..\" instead of
-    // "..\"); the doubled backslash is harmless on Windows.
+    // BUG-SAVE-015: the save path overflows its stack buffer when the folder path is long.
+    char folder[MAX_PATH];
+    char path[MAX_PATH];
     sprintf(folder, "%s\\..\\", g_dataPath);
     if (m_selected == -1)
         return;

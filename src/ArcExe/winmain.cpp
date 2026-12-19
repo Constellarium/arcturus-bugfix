@@ -137,11 +137,10 @@ int ReadSetup()
     res = RegOpenKeyExA(HKEY_LOCAL_MACHINE,
                         "Software\\ProjectArcturus\\Arcturus", 0,
                         KEY_QUERY_VALUE, &hRoot);
-    // Bug: closed before the result is tested, so a failed
-    // open closes an uninitialised handle.
-    RegCloseKey(hRoot);
+    // BUG-START-002: the top-level registry key is closed before the open is checked.
     if (res == ERROR_SUCCESS)
     {
+        RegCloseKey(hRoot);
         subRes = RegOpenKeyExA(HKEY_LOCAL_MACHINE,
                                "Software\\ProjectArcturus\\Arcturus\\Video Setup",
                                0, KEY_QUERY_VALUE, &hSub);
@@ -290,21 +289,22 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
     pCmd = GetCommandLineA();
     if (*pCmd == '"')
     {
-        memcpy(exeDir, pCmd + 1, strchr(pCmd + 1, '"') - (pCmd + 1));
-        exeDir[strchr(pCmd + 1, '"') - (pCmd + 1)] = 0;
+        // BUG-START-003: a quoted command line without a closing quote, or a long path, overruns exeDir.
+        char* endq = strchr(pCmd + 1, '"');
+        size_t len = endq ? (size_t)(endq - (pCmd + 1)) : strlen(pCmd + 1);
+        if (len >= sizeof(exeDir))
+            len = sizeof(exeDir) - 1;
+        memcpy(exeDir, pCmd + 1, len);
+        exeDir[len] = 0;
     }
     else
     {
-        sscanf(pCmd, "%s", exeDir);
+        sscanf(pCmd, "%259s", exeDir);
     }
     // Cut the file name to keep the folder ...
     if (strrchr(exeDir, '\\'))
         strcpy(strrchr(exeDir, '\\') + 1, "");
-#if !defined(ARC_FAMILY_2001)
-    // Bug: ... and then clear the folder as well, so the paks
-    // are opened from the current directory.
-    strcpy(exeDir, "");
-#endif
+    // BUG-START-001: the executable's folder is computed and then thrown away.
     // The 2001 family keeps the folder, so the paks are opened from it.
 
     sprintf(pakName, "%s%s", exeDir, "data.pak");

@@ -214,10 +214,16 @@ void CVoiceSet::Play(int flags)
     DWORD status;
     int i;
 
+    // BUG-AUD-002: a failed sound buffer is played through a NULL pointer.
+    if (!m_buffers[0])
+        return;
     for (i = 0; i <= 4; i++)
     {
         if (!m_buffers[i])
-            g_directSound->DuplicateSoundBuffer(m_buffers[0], &m_buffers[i]);
+        {
+            if (FAILED(g_directSound->DuplicateSoundBuffer(m_buffers[0], &m_buffers[i])) || !m_buffers[i])
+                break;
+        }
         m_buffers[i]->GetStatus(&status);
         if ((status & DSBSTATUS_PLAYING) == 0)
         {

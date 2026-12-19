@@ -259,6 +259,8 @@ void CActRes::AllocActions(int n)
     Unload();
     m_actionCount = n;
     m_actions = new CActAction*[m_actionCount];
+    // BUG-RES-022: zero-initialize so Unload() is safe if Load() exits early.
+    memset(m_actions, 0, sizeof(CActAction*) * m_actionCount);
 }
 
 // Slot 3: delete every action (and with it its frames and layers), then
@@ -390,31 +392,51 @@ bool CActRes::Load(const char* name)
                 else
                 {
                     mem.Read(layer, 32);
-                    // Bug: the index is checked against 0..999,
-                    // not against the frames the .spr really has.
-                    // Bug: the result of Get is not checked, so a
-                    // missing .spr crashes here.
+                    // BUG-RES-022: guard against a missing .spr before indexing its frames.
+                    CSprRes* spr = (CSprRes*)GetResMgr()->Get(sprName.c_str());
+                    if (!spr)
+                    {
+                        frame->m_layers[iLayer] = layer;
+                        for (int k = iLayer + 1; k < nLayers; k++)
+                            frame->m_layers[k] = 0;
+                        action->m_frames[iFrame] = frame;
+                        for (int f = iFrame + 1; f < frameCount; f++)
+                            action->m_frames[f] = 0;
+                        m_actions[iAction] = action;
+                        mem.Free();
+                        Unload();
+                        ShowError("Error While Load Act");
+                        return false;
+                    }
                     if (layer->type == 0)
                     {
-                        if (layer->index < 0 || layer->index >= 1000)
+                        // BUG-RES-001: check the sprite index against the loaded .spr frame count, not 1000.
+                        if (layer->index < 0 || layer->index >= (int)spr->m_frames.size())
                         {
                             ShowError("\xbd\xba\xc7\xc1\xb6\xf3\xc0\xcc\xc6\xae \xc6\xc4\xc0\xcf\xc0\xcc \xc0\xcc\xbb\xf3\xc7\xd4. \xb9\xae\xc0\xc7 \xbf\xe4\xb8\xc1");    // "스프라이트 파일이 이상함. 문의 요망" ("the sprite file is odd, please report it")
                             ShowError(name);
                             layer->index = 0;
                         }
-                        CSprFrame* sprFrame = ((CSprRes*)GetResMgr()->Get(sprName.c_str()))->m_frames[layer->index];
-                        CenterToCorner(layer, sprFrame->m_width, sprFrame->m_height);
+                        if (!spr->m_frames.empty())
+                        {
+                            CSprFrame* sprFrame = spr->m_frames[layer->index];
+                            CenterToCorner(layer, sprFrame->m_width, sprFrame->m_height);
+                        }
                     }
                     else
                     {
-                        if (layer->index < 0 || layer->index >= 1000)
+                        // BUG-RES-001: check the RGBA sprite index against the loaded .spr RGBA frame count, not 1000.
+                        if (layer->index < 0 || layer->index >= (int)spr->m_rgbaFrames.size())
                         {
                             ShowError("\xbd\xba\xc7\xc1\xb6\xf3\xc0\xcc\xc6\xae \xc6\xc4\xc0\xcf\xc0\xcc \xc0\xcc\xbb\xf3\xc7\xd4. \xb9\xae\xc0\xc7 \xbf\xe4\xb8\xc1");    // "스프라이트 파일이 이상함. 문의 요망" ("the sprite file is odd, please report it")
                             ShowError(name);
                             layer->index = 0;
                         }
-                        CSprRgbaFrame* rgbaFrame = ((CSprRes*)GetResMgr()->Get(sprName.c_str()))->m_rgbaFrames[layer->index];
-                        CenterToCorner(layer, rgbaFrame->m_width, rgbaFrame->m_height);
+                        if (!spr->m_rgbaFrames.empty())
+                        {
+                            CSprRgbaFrame* rgbaFrame = spr->m_rgbaFrames[layer->index];
+                            CenterToCorner(layer, rgbaFrame->m_width, rgbaFrame->m_height);
+                        }
                     }
                 }
                 frame->m_layers[iLayer] = layer;

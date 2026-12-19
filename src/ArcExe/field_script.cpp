@@ -356,11 +356,9 @@ void CArcturusFrame::RunScript(int line, std::string name, CIfStack* ifStack)
             }
             else if (tok[0] == "else")
             {
-                if (ifStack->top() != 0)
+                if (!ifStack->empty() && ifStack->top() != 0)
                 {
                     // The if part ran: skip to the endif.
-                    // Bug: the endif is stepped over below, so
-                    // the if stack is not popped.
                     int depth = 0;
                     while (tok[0] != "endif" || depth > 0)
                     {
@@ -377,11 +375,13 @@ void CArcturusFrame::RunScript(int line, std::string name, CIfStack* ifStack)
                         }
                         tok.ToLower();
                     }
+                    // BUG-FIELD-010: `else` after a taken `if` stepped over `endif` without popping the if stack.
+                    ifStack->pop();
                 }
             }
             else if (tok[0] == "elseif")
             {
-                if (ifStack->top() != 0)
+                if (!ifStack->empty() && ifStack->top() != 0)
                 {
                     // An earlier part ran: skip to the endif.
                     int depth = 0;
@@ -400,12 +400,15 @@ void CArcturusFrame::RunScript(int line, std::string name, CIfStack* ifStack)
                         }
                         tok.ToLower();
                     }
+                    // BUG-FIELD-010: `elseif` after a taken branch stepped over `endif` without popping the if stack.
+                    ifStack->pop();
                     line++;
                     continue;
                 }
                 int pos = 0;
                 FieldGetToken(lineRes->GetLine(line).c_str(), &pos);
-                ifStack->pop();
+                if (!ifStack->empty())
+                    ifStack->pop();
                 ifStack->push(FieldParseCompare(lineRes->GetLine(line).c_str(), &pos));
                 if (ifStack->top() == 0)
                 {
@@ -437,7 +440,10 @@ void CArcturusFrame::RunScript(int line, std::string name, CIfStack* ifStack)
                 }
             }
             else if (tok[0] == "endif")
-                ifStack->pop();
+            {
+                if (!ifStack->empty())
+                    ifStack->pop();
+            }
             else if (tok[0] == "return")
             {
                 // The label ends: tell the owner it may move on.
@@ -619,9 +625,11 @@ void CArcturusFrame::RunScript(int line, std::string name, CIfStack* ifStack)
             }
             else if (tok[0] == "dirpad")
             {
+                // BUG-FIELD-011: initialize angle and skip sending a direction on 5 or invalid values.
                 // The number pad as a compass, relative to the camera.
                 int yaw = (int)((CArcturusView*)GetView())->GetYaw();
-                int angle;
+                int angle = yaw;
+                bool valid = true;
                 CActor* actor = GetWorld()->FindMapActor(tok[1]);
                 switch (tok.GetInt(2))
                 {
@@ -631,19 +639,25 @@ void CArcturusFrame::RunScript(int line, std::string name, CIfStack* ifStack)
                 case 6: angle = yaw + 90; break;
                 case 5:
                     ShowError("\xba\xb4\xbd\xc5\xbe\xc6 dirpad \xb8\xa6 5 \xb9\xf8\xc0\xb8\xb7\xce \xc7\xcf\xb8\xe9 \xbe\xee\xb5\xf0\xb8\xa6 \xba\xb8\xb3\xc4");
+                    valid = false;
                     break;
                 case 4: angle = yaw - 90; break;
                 case 9: angle = yaw + 135; break;
                 case 8: angle = yaw + 180; break;
-                case 7: angle = yaw - 135;
+                case 7: angle = yaw - 135; break;
+                default:
+                    valid = false;
+                    break;
                 }
-                // Bug: angle is not set for 5 or a value outside 1-9.
-                while (angle < 0)
-                    angle += 360;
-                while (angle > 360)
-                    angle -= 360;
-                if (actor)
-                    actor->Message(0, 5, angle, 0, 0);
+                if (valid)
+                {
+                    while (angle < 0)
+                        angle += 360;
+                    while (angle > 360)
+                        angle -= 360;
+                    if (actor)
+                        actor->Message(0, 5, angle, 0, 0);
+                }
             }
             else if (tok[0] == "see")
             {
@@ -710,9 +724,9 @@ void CArcturusFrame::RunScript(int line, std::string name, CIfStack* ifStack)
                 }
                 else
                 {
-                    // Bug: with four words tok[4] is read past the end.
                     xv = tok.GetInt(3);
-                    yv = tok.GetInt(4);
+                    // BUG-FIELD-012: `setspr` with four words reads a fifth.
+                    yv = (tok.size() > 4) ? tok.GetInt(4) : 0;
                 }
                 if (actor)
                     actor->Message(0, 0x19, (int)tok[2].c_str(), xv, yv);
@@ -894,9 +908,9 @@ void CArcturusFrame::RunScript(int line, std::string name, CIfStack* ifStack)
                 for (int i = 0; i < count; i++)
                 {
                     std::string tag = GetTag(m_messageText.c_str(), i);
-                    // Bug: an unknown tag gives -1.
+                    // BUG-DIARY-001: an unknown <%keyword%> gives -1.
                     int index = g_scrapDict.Find(tag);
-                    if (g_session.m_scrapDiary[index] < 1)
+                    if (index >= 0 && g_session.m_scrapDiary[index] < 1)
                         g_session.SetScrap(index, 1);
                 }
                 m_messageChar = 0;
@@ -990,7 +1004,18 @@ void CArcturusFrame::RunScript(int line, std::string name, CIfStack* ifStack)
             }
             else if (tok[0] == "getitem")
             {
-                // Bug: an unknown key gives id -1 here.
+                // BUG-FIELD-013: guard against missing/unknown item keys instead of indexing -1.
+                if (tok.size() < 2)
+                {
+                    line++;
+                    continue;
+                }
+                m_980 = g_itemTable.FindKey(tok[1].c_str());
+                if (m_980 < 0)
+                {
+                    line++;
+                    continue;
+                }
                 int count = 1;
 #if defined(ARC_FAMILY_2001)
                 // The 2001 family has the
@@ -1004,8 +1029,7 @@ void CArcturusFrame::RunScript(int line, std::string name, CIfStack* ifStack)
                 }
                 else
                     m_message = tok[1] + std::string(" \xc8\xb9\xb5\xe6    ");
-                g_session.AddItem(g_itemTable.FindKey(tok[1].c_str()), count);
-                m_980 = g_itemTable.FindKey(tok[1].c_str());
+                g_session.AddItem(m_980, count);
 #if defined(ARC_RELEASE_E3)
                 // E3 2001: as the macro getitem, the
                 // Korean message is then replaced by an English one with the
@@ -1106,7 +1130,8 @@ void CArcturusFrame::RunScript(int line, std::string name, CIfStack* ifStack)
                 for (int i = 0; i < total; i++)
                 {
                     int idx = g_scrapDict.Find(g_libraryList.m_names[i]);
-                    if (g_session.m_scrapDiary[idx] == 1)
+                    // BUG-DIARY-001: an unknown scrap name gives -1.
+                    if (idx >= 0 && g_session.m_scrapDiary[idx] == 1)
                     {
                         g_session.SetScrap(idx, 2);
                         entry = g_libraryList.m_names[i];
@@ -1358,17 +1383,18 @@ void CArcturusFrame::RunScript(int line, std::string name, CIfStack* ifStack)
                         m_quakeScale = 1.0f;
                         m_quakeTime = 200;
                     }
+                    // BUG-FIELD-014: 3- and 4-word effect quake lines read out-of-range token indices.
                     else if (tok.size() < 4)
                     {
                         m_quakeAxis = 0;
                         m_quakeScale = 1.0f;
-                        m_quakeTime = tok.GetInt(4);
+                        m_quakeTime = tok.GetInt(2);
                     }
                     else if (tok.size() < 5)
                     {
                         m_quakeAxis = 0;
-                        m_quakeScale = tok.GetInt(3) / 100.0f;
-                        m_quakeTime = tok.GetInt(4);
+                        m_quakeScale = tok.GetInt(2) / 100.0f;
+                        m_quakeTime = tok.GetInt(3);
                     }
                     else
                     {
@@ -1693,7 +1719,8 @@ int CArcturusFrame::RunScriptMore(CTokenizer& tok, int line, std::string& name, 
                 actor->Message(0, 0x36, (int)&f, 0, 0);
         }
         else
-            ShowError("Syntax Error In garvityfactor");
+            // BUG-RSA-015: misspelled error string.
+            ShowError("Syntax Error In gravityfactor");
     }
     else if (tok[0] == "frictionfactor")
     {
@@ -1785,8 +1812,8 @@ int CArcturusFrame::RunScriptMore(CTokenizer& tok, int line, std::string& name, 
     {
         if (tok.size() == 2)
         {
-            // Bug: looks up the script's own actor, not tok[1].
-            CActor* maker = GetWorld()->FindMapActor(name);
+            // BUG-FIELD-015: field `activate` wakes the script's own actor.
+            CActor* maker = GetWorld()->FindMapActor(tok[1]);
             if (maker)
                 maker->Message(0, 9, 0, 0, 0);
             else
@@ -1818,7 +1845,8 @@ int CArcturusFrame::RunScriptMore(CTokenizer& tok, int line, std::string& name, 
             g_session.m_chars[to].SetExp(totalExp / g_session.m_partySize);
         }
         else
-            ShowError("\xb9\xae\xb9\xfd: aveexp \xb9\xde\xb4\xc2\xbb\xe7\xb6\xf7\xc0\xcc\xb8\xa7");
+            // BUG-RSA-015: misspelled error string.
+            ShowError("\xb9\xae\xb9\xfd: averageexp \xb9\xde\xb4\xc2\xbb\xe7\xb6\xf7\xc0\xcc\xb8\xa7");
     }
     else if (tok[0] == "calltitle")
         g_sceneManager.ChangeScene("title");
@@ -1930,15 +1958,17 @@ int CArcturusFrame::RunSystemCommand(CTokenizer& tok, int line)
             m_rc->SetFog(0);
         else
         {
-            float startDist = tok.GetInt(2) / 100.0f;
-            float endDist = tok.GetInt(3) / 100.0f;
-            // Bug: the range test is on the divided value.
-            if (startDist < 0 || startDist > 100)
+            int startPct = tok.GetInt(2);
+            int endPct = tok.GetInt(3);
+            float startDist = startPct / 100.0f;
+            float endDist = endPct / 100.0f;
+            // BUG-FIELD-016: check the 0-100 range before dividing by 100.
+            if (startPct < 0 || startPct > 100)
             {
                 ShowError("\xb0\xc5\xb8\xae\xb4\xc2 0 \xba\xce\xc5\xcd 100 \xbb\xe7\xc0\xcc \xc0\xd4\xb4\xcf\xb4\xd9.");
                 ShowError("\xb9\xae\xb9\xfd: setfog\t\xbd\xba\xc0\xa7\xc4\xa1   \xbe\xc8\xb0\xb3\xbd\xc3\xc0\xdb\xb0\xc5\xb8\xae   \xbe\xc8\xb0\xb3\xb3\xa1\xb0\xc5\xb8\xae\t\xbe\xcb\xc1\xe3\xba\xf1\xb0\xaa");
             }
-            if (endDist < 0 || endDist > 100)
+            if (endPct < 0 || endPct > 100)
             {
                 ShowError("\xb0\xc5\xb8\xae\xb4\xc2 0 \xba\xce\xc5\xcd 100 \xbb\xe7\xc0\xcc \xc0\xd4\xb4\xcf\xb4\xd9.");
                 ShowError("\xb9\xae\xb9\xfd: setfog\t\xbd\xba\xc0\xa7\xc4\xa1   \xbe\xc8\xb0\xb3\xbd\xc3\xc0\xdb\xb0\xc5\xb8\xae   \xbe\xc8\xb0\xb3\xb3\xa1\xb0\xc5\xb8\xae\t\xbe\xcb\xc1\xe3\xba\xf1\xb0\xaa");
@@ -2170,12 +2200,13 @@ int CArcturusFrame::RunSystemCommand(CTokenizer& tok, int line)
         m_game.m_darkFrom = m_game.m_darkTo;
         if (tok.size() == 2)
         {
-            // Bug: the byte is clamped after it was cut down.
-            m_game.m_darkTo = atoi(tok[1].c_str());
-            if (m_game.m_darkTo > 255)
-                m_game.m_darkTo = 255;
-            if (m_game.m_darkTo < 0)
-                m_game.m_darkTo = 0;
+            // BUG-RSA-030 / BUG-FIELD-017: `darkscreen` clamps the level after storing it in a byte.
+            int darkVal = atoi(tok[1].c_str());
+            if (darkVal > 255)
+                darkVal = 255;
+            if (darkVal < 0)
+                darkVal = 0;
+            m_game.m_darkTo = (BYTE)darkVal;
         }
         else
             m_game.m_darkTo = 0x80;
@@ -2229,10 +2260,10 @@ int CArcturusFrame::RunSystemCommand(CTokenizer& tok, int line)
     }
     else if (tok[0] == "getdiaryscrap")
     {
-        // Bug: an unknown name gives index -1.
+        // BUG-DIARY-001: an unknown name gives index -1.
         int level = atoi(tok[2].c_str());
         int id = g_scrapDict.Find(tok[1]);
-        if (g_session.m_scrapDiary[id] < level)
+        if (id >= 0 && g_session.m_scrapDiary[id] < level)
             g_session.SetScrap(id, level);
     }
     else if (tok[0] == "callgameover")

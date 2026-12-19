@@ -149,8 +149,8 @@ void CBattleEnemy3d::Animate()
     if (m_animDone) {
         m_doneTicks++;
     } else {
-        // Bug: m_ticksPerFrame can be 0 here (setactspeed 0).
-        if (m_tick % m_ticksPerFrame == 0) {
+        // BUG-RSA-029: m_ticksPerFrame can be 0 (setactspeed 0), which divides by zero.
+        if (m_ticksPerFrame > 0 && m_tick % m_ticksPerFrame == 0) {
             if (m_backwards == 0)
                 m_modelFrame++;
             else

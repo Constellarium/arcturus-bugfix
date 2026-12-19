@@ -405,6 +405,10 @@ void CArcturusFrame::UpdateFade()
         m_game.m_fadeTime++;
         if (m_game.m_fadeTime > 25)
         {
+            // BUG-FIELD-003: restore the saved moveto destination so a party reorder during the fade cannot overwrite the arrival position.
+            g_partyX = m_game.m_warp.x;
+            g_partyY = m_game.m_warp.y;
+            g_partyZ = m_game.m_warp.z;
             ((CArcturusView*)GetView())->SetYawNow(m_game.m_warpAngle);
             g_sceneManager.ChangeScene(m_game.m_warpMap);
         }
@@ -762,9 +766,10 @@ void CArcturusFrame::UpdateMessage()
                 {
                     std::string trial = m_messageLines[m_messageLine]
                         + m_messageText.substr(m_messageChar - 1, i - m_messageChar + 1);
-                    // char is signed, so the lead-byte test never fires.
                     ch = m_messageText[i];
-                    if (ch >= 0x80 || ch == 0x26)
+                    // BUG-RSA-033: signed char makes the lead-byte test never fire, and the
+                    // skip can run past the end of the text.
+                    if (((unsigned char)ch >= 0x80 || ch == 0x26) && i + 1 < m_messageText.size())
                         i++;
                     if ((prev == 0x20 && ch != 0x20) || i == m_messageText.size() - 1)
                     {
@@ -809,8 +814,14 @@ void CArcturusFrame::UpdateMessage()
             g_lastMessageChar = c;
             if (c >= 0x80 || c == '&')
             {
-                c2 = m_messageText[m_messageChar++];
-                AddChar(c, c2);
+                // BUG-RSA-016: a lone lead byte or '&' at the end of the text reads past it.
+                if (m_messageChar < m_messageText.size())
+                {
+                    c2 = m_messageText[m_messageChar++];
+                    AddChar(c, c2);
+                }
+                else
+                    AddChar(c);
             }
             else
                 AddChar(c);
@@ -868,11 +879,11 @@ void CArcturusFrame::UpdateMessage()
             g_lastMessageChar = c;
             if (c >= 0x80 || c == '&')
             {
+                // BUG-RSA-016: a lone lead byte or '&' at the end of the text reads past it.
                 if (m_messageChar < m_messageText.size())
+                {
                     c2 = m_messageText[m_messageChar++];
-                else
-                    Trace(999900);
-                if (g_messageWrapped)
+                    if (g_messageWrapped)
                 {
 #if defined(ARC_RELEASE_ROTP)
                     // RotP has no IsKinsoku and no AddCharToPrevLine;
@@ -886,8 +897,14 @@ void CArcturusFrame::UpdateMessage()
 #endif
                     g_messageWrapped = 0;
                 }
+                    else
+                        AddChar(c, c2);
+                }
                 else
-                    AddChar(c, c2);
+                {
+                    Trace(999900);
+                    AddChar(c);
+                }
             }
             else
                 AddChar(c);
@@ -1750,6 +1767,9 @@ void CArcturusFrame::Message(CActor* sender, int msg, int a, int b, int c)
     {
     case 0:
     {
+        // BUG-BATTLE-032: a second field enemy touching the player in the same frame overwrites the saved field music.
+        if (m_game.m_nextState == 2 || m_game.m_state == 2)
+            break;
         if (b == -1)
         {
             ShowError("Battle Set Not Defined");
@@ -1840,17 +1860,25 @@ void CArcturusFrame::Message(CActor* sender, int msg, int a, int b, int c)
                     }
                     else if (tok[0] == "position")
                     {
-                        m_tables.m_positions[loc].Set((float)atoi(tok[1].c_str()), 0,
-                                                      (float)atoi(tok[2].c_str()));
-                        loc++;
+                        // BUG-BATTLE-036: battle set lines past the table sizes write past the arrays.
+                        if (loc < 10)
+                        {
+                            m_tables.m_positions[loc].Set((float)atoi(tok[1].c_str()), 0,
+                                                          (float)atoi(tok[2].c_str()));
+                            loc++;
+                        }
                     }
                     else if (tok[0] == "randomenemy")
                     {
                         if (tok.size() == 3)
                         {
-                            m_tables.m_randomEnemy[m_tables.m_randomCount] = tok[1];
-                            m_tables.m_randomWeight[m_tables.m_randomCount] = atoi(tok[2].c_str());
-                            m_tables.m_randomCount++;
+                            // BUG-BATTLE-036: battle set lines past the table sizes write past the arrays.
+                            if (m_tables.m_randomCount < 10)
+                            {
+                                m_tables.m_randomEnemy[m_tables.m_randomCount] = tok[1];
+                                m_tables.m_randomWeight[m_tables.m_randomCount] = atoi(tok[2].c_str());
+                                m_tables.m_randomCount++;
+                            }
                         }
                         else
                             ShowError("\xb9\xae\xb9\xfd\xbf\xc0\xb7\xf9 randomenemy");  // syntax error
@@ -1878,10 +1906,13 @@ void CArcturusFrame::Message(CActor* sender, int msg, int a, int b, int c)
                     {
                         if (tok.size() != 3)
                             ShowError("\xc0\xfb \xb9\xe8\xc4\xa1\xbc\xbc\xc6\xae \xb9\xae\xb9\xfd \xbf\xc0\xb7\xf9");
-                        // Into the `enemy` tables, from index 0.
-                        m_tables.m_enemyName[intruder] = tok[1];
-                        m_tables.m_enemyModel[intruder] = tok[2];
-                        intruder++;
+                        // BUG-BATTLE-036: battle set lines past the table sizes write past the arrays.
+                        if (intruder < 6)
+                        {
+                            m_tables.m_enemyName[intruder] = tok[1];
+                            m_tables.m_enemyModel[intruder] = tok[2];
+                            intruder++;
+                        }
                     }
                     else if (tok[0] == "intrudeplayer")
                     {
@@ -1891,9 +1922,13 @@ void CArcturusFrame::Message(CActor* sender, int msg, int a, int b, int c)
                         int rate = 100;
                         if (tok.size() == 3)
                             rate = tok.GetInt(2);
-                        m_tables.m_itemName[m_tables.m_itemCount] = tok[1];
-                        m_tables.m_itemRate[m_tables.m_itemCount] = rate;
-                        m_tables.m_itemCount++;
+                        // BUG-BATTLE-036: battle set lines past the table sizes write past the arrays.
+                        if (m_tables.m_itemCount < 10)
+                        {
+                            m_tables.m_itemName[m_tables.m_itemCount] = tok[1];
+                            m_tables.m_itemRate[m_tables.m_itemCount] = rate;
+                            m_tables.m_itemCount++;
+                        }
                     }
                     else if (tok[0] == "battleregion")
                     {

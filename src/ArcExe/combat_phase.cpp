@@ -151,8 +151,9 @@ void CArcturusFrame::DoCommand(int action, int index)
     case 0:     // attack
         if (g_session.HasWeapon(m_game.m_menuActor->m_slot))
         {
-            m_game.m_battleView = 2;
-            BuildTargets(0);
+            // BUG-BATTLE-031: do not enter target view if no targets remain.
+            if (BuildTargets(0))
+                m_game.m_battleView = 2;
         }
         else
 #if defined(ARC_FAMILY_2001)
@@ -214,8 +215,9 @@ void CArcturusFrame::DoCommand(int action, int index)
                 g_session.PayMagicCost(m_game.m_menuActor->m_slot, g_spells.m_ids[index]);
                 break;
             case 2:
-                m_game.m_battleView = 2;
-                BuildTargets(0);
+                // BUG-BATTLE-031: do not enter target view if no targets remain.
+                if (BuildTargets(0))
+                    m_game.m_battleView = 2;
                 break;
             case 3:
                 m_game.m_menuActor->Message(NULL, 0x2727, (int)target, m_action, 0);
@@ -336,8 +338,9 @@ void CArcturusFrame::DoCommand(int action, int index)
                 g_session.PaySkillCost(m_game.m_menuActor->m_slot, g_skillList.m_ids[index]);
                 break;
             case 2:
-                m_game.m_battleView = 2;
-                BuildTargets(0);
+                // BUG-BATTLE-031: do not enter target view if no targets remain.
+                if (BuildTargets(0))
+                    m_game.m_battleView = 2;
                 break;
             case 3:
                 m_game.m_menuActor->Message(NULL, 0x2727, (int)target, m_action, 0);
@@ -420,8 +423,9 @@ void CArcturusFrame::DoCommand(int action, int index)
             m_game.m_phaseStep = 0;
             break;
         case 2:
-            m_game.m_battleView = 2;
-            BuildTargets(0);
+            // BUG-BATTLE-031: do not enter target view if no targets remain.
+            if (BuildTargets(0))
+                m_game.m_battleView = 2;
             break;
         case 3:
             m_game.m_menuActor->Message(NULL, 0x2727, (int)target, m_action, 0);
@@ -819,9 +823,7 @@ int g_frame = 0;
 // Fills the target candidate list. Mode 0:
 // the enemies, then the party members other than the menu actor that
 // are stoned or panicked; mode 1: the party; mode 3: the dead members
-// of the second party list (returns 0 when there are none). Dying
-// (0x2718) and dead actors are left out in modes 0 and 1; the gone
-// state 0x2760 is not (bug).
+// of the second party list (returns 0 when there are none).
 int CArcturusFrame::BuildTargets(int mode)
 {
     m_game.m_targetCount = 0;
@@ -831,8 +833,10 @@ int CArcturusFrame::BuildTargets(int mode)
     if (mode == 0) {
         int cnt = 0;
         std::list<CBattleEnemy*>& mobs = GetWorld()->m_foes;
+        // BUG-BATTLE-007: the target list offers enemies that are already fading (0x2750) or gone (0x2760).
         for (std::list<CBattleEnemy*>::iterator e = mobs.begin(); e != mobs.end(); e++) {
-            if ((*e)->m_state != ENEMY_DYING && (*e)->m_state != BATTLE_STATE_DOWN) {
+            if ((*e)->m_state != ENEMY_DYING && (*e)->m_state != BATTLE_STATE_DOWN
+                && (*e)->m_state != 0x2750 && (*e)->m_state != 0x2760) {
                 m_game.m_targets[cnt] = *e;
                 cnt++;
             }
@@ -846,6 +850,9 @@ int CArcturusFrame::BuildTargets(int mode)
                 cnt++;
             }
         }
+        // BUG-BATTLE-031: an empty target list when a turn opens on the last kill crashes Attack.
+        if (cnt == 0)
+            return 0;
         m_game.m_targetCount = cnt;
         if (m_game.m_lastTarget) {
             m_game.m_targetCursor = 0;
@@ -1748,14 +1755,13 @@ void CArcturusFrame::UpdateBattle()
             if (mask)
                 times = 2;
 
-            // Bug: the drop is stored at index j, not at the count.
+            // BUG-BATTLE-038: battle drops are stored at the drop line's index, not at the count.
             g_battleTotals.m_itemCount = 0;
             for (j = 0; j < m_tables.m_itemCount; j++)
             {
-                if (Rand(100) < m_tables.m_itemRate[j] * times)
+                if (Rand(100) < m_tables.m_itemRate[j] * times && g_battleTotals.m_itemCount < 10)
                 {
-                    g_battleTotals.m_items[j] = g_itemTable.FindKey(m_tables.m_itemName[j].c_str());
-                    g_battleTotals.m_itemCount++;
+                    g_battleTotals.m_items[g_battleTotals.m_itemCount++] = g_itemTable.FindKey(m_tables.m_itemName[j].c_str());
                 }
             }
         }
@@ -2271,8 +2277,8 @@ void CArcturusFrame::UpdateBattle()
                 case 0:
                     v[2].sx = 0;
                     v[2].sy = 0;
-                    // Bug: tests the first slot's timer.
-                    if (m_4E4 > m_4EC)
+                    // BUG-BATTLE-039: the second screen wipe tests the first wipe's timer.
+                    if (m_4E8 > m_4EC)
                     {
                         v[0].sx = (float)(m_rc->m_width / 32
                                           - m_rc->m_width / 32 / (m_4F0 - m_4EC) * (m_4E8 - m_4EC));

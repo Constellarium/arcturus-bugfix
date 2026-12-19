@@ -109,10 +109,17 @@ void CArcturusFrame::UpdateMacro()
             ChangeState(0);
             return;
         }
-        if (m_scheduleIt != m_schedule.end() && m_scheduleIt->first == m_macroTick)
+        // BUG-RSA-005: a record whose key is below the current tick stops the whole schedule.
+        if (m_scheduleIt != m_schedule.end() && m_scheduleIt->first <= m_macroTick)
         {
             CTokenizer tok;
             tok.Tokenize(m_scheduleIt->second.m_text);
+            // BUG-RSA-019: a record with zero words indexes tok[0] out of range.
+            if (tok.size() == 0)
+            {
+                m_scheduleIt++;
+                return;
+            }
             std::string id = m_macro->m_channels[m_scheduleIt->second.m_channel].m_id;
             CMacroActor* who;
             if (!id.empty())
@@ -130,7 +137,8 @@ void CArcturusFrame::UpdateMacro()
                 else if (tok[0] == "monologue")
                     m_messageStyle = 2;
                 else if (tok[0] == "ear")
-                    m_messageStyle = 2;
+                    // BUG-RSA-018: `ear` is drawn like `monologue`.
+                    m_messageStyle = 3;
                 else
                     m_messageStyle = 3;
                 if (tok.size() > 2)
@@ -150,9 +158,9 @@ void CArcturusFrame::UpdateMacro()
                 for (int i = 0; i < cnt; i++)
                 {
                     std::string tag = GetTag(m_messageText.c_str(), i);
-                    // Bug: an unknown tag gives -1.
+                    // BUG-DIARY-001: an unknown <%keyword%> gives -1.
                     int num = g_scrapDict.Find(tag);
-                    if (g_session.m_scrapDiary[num] < 1)
+                    if (num >= 0 && g_session.m_scrapDiary[num] < 1)
                         g_session.SetScrap(num, 1);
                 }
                 m_messageChar = 0;
@@ -293,7 +301,9 @@ void CArcturusFrame::UpdateMacro()
                 // The number pad as a compass, relative to the camera.
                 int cyaw = (int)((CArcturusView*)GetView())->GetYaw();
                 int pad = atoi(tok[1].c_str());
-                int angle;
+                // BUG-RSA-013: `dirpad` with 5 or an out-of-range value uses an uninitialised angle.
+                int angle = 0;
+                bool valid = true;
                 switch (pad)
                 {
                 case 3: angle = cyaw + 45; break;
@@ -302,19 +312,25 @@ void CArcturusFrame::UpdateMacro()
                 case 6: angle = cyaw + 90; break;
                 case 5:
                     ShowError("\xba\xb4\xbd\xc5\xbe\xc6 dirpad \xb8\xa6 5 \xb9\xf8\xc0\xb8\xb7\xce \xc7\xcf\xb8\xe9 \xbe\xee\xb5\xf0\xb8\xa6 \xba\xb8\xb3\xc4");
+                    valid = false;
                     break;
                 case 4: angle = cyaw - 90; break;
                 case 9: angle = cyaw + 135; break;
                 case 8: angle = cyaw + 180; break;
-                case 7: angle = cyaw - 135;
+                case 7: angle = cyaw - 135; break;
+                default:
+                    valid = false;
+                    break;
                 }
-                // Bug: angle is not set for 5 or a value outside 1-9.
-                while (angle < 0)
-                    angle += 360;
-                while (angle > 360)
-                    angle -= 360;
-                if (who)
-                    who->Message(0, 5, angle, 0, 0);
+                if (valid)
+                {
+                    while (angle < 0)
+                        angle += 360;
+                    while (angle > 360)
+                        angle -= 360;
+                    if (who)
+                        who->Message(0, 5, angle, 0, 0);
+                }
             }
             else if (tok[0] == "blur")
             {
@@ -347,7 +363,11 @@ void CArcturusFrame::UpdateMacro()
                 if (who == NULL)
                     ShowError("shadow : \xc7\xf6\xc0\xe7 \xc3\xa4\xb3\xce\xc0\xc7 \xbe\xd7\xc5\xcd\xb0\xa1 NULL \xc0\xd3");
                 if (who)
-                    who->Message(0, 0x17, atoi(tok[1].c_str()), 0, 0);
+                {
+                    // BUG-RSA-026: `shadow on`/`shadow off` are read with atoi.
+                    int shadowOn = (tok[1] == "on") ? 1 : (tok[1] == "off") ? 0 : atoi(tok[1].c_str());
+                    who->Message(0, 0x17, shadowOn, 0, 0);
+                }
             }
             else if (tok[0] == "show")
             {
@@ -440,12 +460,16 @@ void CArcturusFrame::UpdateMacro()
             }
             else if (tok[0] == "setactspeed")
             {
-                // Bug: the popup misspells the name; 0 is not
-                // rejected.
+                // BUG-RSA-015: the popup misspells the command name.
+                // BUG-RSA-029: `setactspeed 0` is not rejected and makes the animation divide by zero.
                 if (who == NULL)
-                    ShowError("setactspped : \xc7\xf6\xc0\xe7 \xc3\xa4\xb3\xce\xc0\xc7 \xbe\xd7\xc5\xcd\xb0\xa1 NULL \xc0\xd3");
+                    ShowError("setactspeed : \xc7\xf6\xc0\xe7 \xc3\xa4\xb3\xce\xc0\xc7 \xbe\xd7\xc5\xcd\xb0\xa1 NULL \xc0\xd3");
                 if (who)
-                    who->Message(0, 0x10, atoi(tok[1].c_str()), 0, 0);
+                {
+                    int spd = atoi(tok[1].c_str());
+                    if (spd > 0)
+                        who->Message(0, 0x10, spd, 0, 0);
+                }
             }
             else if (tok[0] == "msg")
             {
@@ -611,7 +635,6 @@ void CArcturusFrame::UpdateMacro()
                 }
                 else if (tok[1] == "header")
                 {
-                    // Bug: the slot is not checked.
                     int slot;
                     int time;
                     if (tok.size() >= 4)
@@ -622,16 +645,20 @@ void CArcturusFrame::UpdateMacro()
                         time = atoi(tok[4].c_str());
                     else
                         time = 50;
-                    m_capOn[slot] = 1;
-                    m_capTime[slot] = time;
-                    m_capText[slot] = tok[2];
+                    // BUG-RSA-028: `sysex header` does not check its slot number.
+                    if (slot >= 0 && slot < 10)
+                    {
+                        m_capOn[slot] = 1;
+                        m_capTime[slot] = time;
+                        m_capText[slot] = tok[2];
+                    }
                     m_fxCounter = fxCounter;
                     m_headerFlick = 0;
                 }
                 else if (tok[1] == "headerflick")
                 {
-                    // Bug: word 1 is the subcommand's own name.
-                    m_headerFlick = abs(tok.GetInt(1));
+                    // BUG-RSA-027: `sysex headerflick` reads its own name as the count.
+                    m_headerFlick = abs(tok.GetInt(2));
                 }
                 else if (tok[1] == "crowd")
                 {
@@ -652,10 +679,8 @@ void CArcturusFrame::UpdateMacro()
                     }
                     else if (pos < 0 || pos > 5)
                     {
-                        // Bug: leaves without moving past the line,
-                        // so the same line runs again next frame.
+                        // BUG-RSA-021: `sysex crowd` with a bad position repeats its popup forever.
                         ShowError("crowd : illegal pos range");
-                        return;
                     }
                     else
                     {
@@ -712,9 +737,9 @@ void CArcturusFrame::UpdateMacro()
                 }
                 else if (tok[1] == "effect")
                 {
-                    // Bug: the popup names `sysex crowd`.
                     if (who == NULL)
-                        ShowError("sysex crowd : \xc7\xf6\xc0\xe7 \xc3\xa4\xb3\xce\xc0\xc7 \xbe\xd7\xc5\xcd\xb0\xa1 NULL \xc0\xd3");
+                        // BUG-RSA-025: the `sysex effect` NULL popup names the wrong command.
+                        ShowError("sysex effect : \xc7\xf6\xc0\xe7 \xc3\xa4\xb3\xce\xc0\xc7 \xbe\xd7\xc5\xcd\xb0\xa1 NULL \xc0\xd3");
                     if (who)
                         who->Message(0, 0x33, atoi(tok[2].c_str()), 0, 0);
                 }
@@ -979,7 +1004,8 @@ void CArcturusFrame::UpdateMacro()
                         who->Message(0, 0x36, (int)&f, 0, 0);
                 }
                 else
-                    ShowError("Syntax Error In garvityfactor");
+                    // BUG-RSA-015: misspelled error string.
+                    ShowError("Syntax Error In gravityfactor");
             }
             else if (tok[0] == "frictionfactor")
             {

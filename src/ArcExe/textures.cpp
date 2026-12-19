@@ -334,14 +334,8 @@ HRESULT CTexture::LoadTexture(const char* fName)
         int nUnused = 0;
     }
 
-#if defined(ARC_RELEASE_ROTP) || defined(ARC_RELEASE_CHINA) || defined(ARC_FAMILY_2001)
-    // China stores the name on the texture too.
-    // RotP stores the name on the texture. The DVD path assigns the
-    // leftover local `what` (bug).
+    // BUG-GFX-022: LoadTexture stores the file name in a leftover local.
     m_name = fName;
-#else
-    what = fName;
-#endif
     m_width = buf.biWidth;
     m_height = buf.biHeight;
     m_bpp = 32;
@@ -1527,7 +1521,8 @@ void CTextureMgr::Destroy(CTexture* tex)
         if (it1->texture == tex)
         {
             SAFE_DELETE(tex);
-            m_list1.erase(it0);  // original bug: erases with the list0 iterator (see bugs.md)
+            // BUG-GFX-021: destroying a texture from the second list erases with the first list's iterator.
+            m_list1.erase(it1);
             return;
         }
         it1++;

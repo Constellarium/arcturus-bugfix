@@ -217,13 +217,11 @@ bool CBattleSkill::Update()
         if (target->Distance2d(m_pos.x, m_pos.z) >= m_speed) {
             m_pos.x += m_vel.x;
             m_pos.z += m_vel.z;
+            // BUG-SKILL-008: angle is in degrees (0-360); convert to radians before calling sin.
             if (m_17C)
-                // Compound += / -=: RotP's Processor Pack compiler then loads the left
-                // value after sin/cos (no qword temp); SP5 (DVD) and RTM (China) emit the
-                // same code for this and for the x = x + ... form.
-                m_pos.y += sin(angle) * 10.0;
+                m_pos.y += sin(DegToRad(angle)) * 10.0;
             else
-                m_pos.y += -sin(angle) * 10.0;
+                m_pos.y += -sin(DegToRad(angle)) * 10.0;
         }
         if (target->Distance3d(m_pos.x, m_pos.y, m_pos.z) <= m_speed * 5.0f || m_tick > 120) {
             g_session.SkillHit(m_srcIndex, m_srcIsPlayer, m_dstIndex, m_dstIsPlayer, m_skill, this, m_illusion);
@@ -436,6 +434,9 @@ bool CBattleSkill::Update()
             g_gameFrame->Message(0, 4, 1, 1, 1);
             g_session.SkillHit(m_srcIndex, m_srcIsPlayer, m_dstIndex, m_dstIsPlayer, m_skill, this, m_illusion);
         }
+        // BUG-SKILL-010: end the one-shot skill object after 1000 ticks like sibling cases.
+        if (m_tick > 1000)
+            return false;
         break;
     case 0x4C:
         if (m_tick == 0) {
@@ -989,9 +990,9 @@ bool CBattleSkill::Update()
     case 0x8B:
         if (m_tick == 0)
             target->SpawnEffect(0xD3);
-        if (m_tick == 20)
+        // BUG-BATTLE-027: Death Penalty hits again on every frame after tick 20.
+        if (m_tick == 20) {
             m_pos = src->m_pos;
-        {
             float dist = target->Distance2d(src->m_pos.x, src->m_pos.z);
             if (radius >= dist) {
                 g_gameFrame->Message(0, 0xE, 0xA, 0, 0);
@@ -1206,6 +1207,9 @@ bool CBattleSkill::Update()
             g_session.SkillHit(m_srcIndex, m_srcIsPlayer, m_dstIndex, m_dstIsPlayer, m_skill, this, m_illusion);
             SpawnEffect(0x41E);
         }
+        // BUG-SKILL-010: end the one-shot skill object after 1000 ticks like sibling cases.
+        if (m_tick > 1000)
+            return false;
         break;
         m_tick = 0;
     case 0x9D:
@@ -1220,6 +1224,9 @@ bool CBattleSkill::Update()
             } else
                 src->Message(0, 0x273F, 0, 0, 0);
         }
+        // BUG-SKILL-010: end the one-shot skill object after 1000 ticks like sibling cases.
+        if (m_tick > 1000)
+            return false;
         break;
         m_tick = 0;
     case 0x9E:
@@ -1496,7 +1503,8 @@ bool CBattleSkill::Update()
         }
         FaceTo(target->m_pos.x, target->m_pos.z);
         Walk(m_speed);
-        if (target->Distance3d(m_pos.x, m_pos.y, target->m_pos.z) >= m_speed) {
+        // BUG-SKILL-009: measure distance using the skill object's own m_pos.z, not target->m_pos.z.
+        if (target->Distance3d(m_pos.x, m_pos.y, m_pos.z) >= m_speed) {
             m_pos.x += m_vel.x;
             m_pos.z += m_vel.z;
         }

@@ -89,8 +89,6 @@ void C3dInstance::Light(const CMatrix& parent, const CVector& dir,
     if (!m_identity)
         M.Multiply(m_node, world);
 
-    // Bug: neither table is checked against the mesh's face or
-    // vertex count.
     static CVector s_faceNormals[3000];
     static CVector s_vertNormals[3000];
     int g;
@@ -98,6 +96,10 @@ void C3dInstance::Light(const CMatrix& parent, const CVector& dir,
     int faceNo;
     std::list<int> groups[32];
     std::list<int>::iterator it;
+
+    // BUG-RES-006: fall back to flat shading if the mesh exceeds the 3000-entry smooth-lighting tables.
+    if (shadeType == 2 && (m_mesh->m_numFaces > 3000 || m_mesh->m_numVertices > 3000))
+        shadeType = 1;
 
     switch (shadeType) {
     case 0:
@@ -299,7 +301,6 @@ void C3dInstance::Build(C3dModelNode* src)
 }
 
 // Every vertex of the mesh, projected (x, y and 1/z).
-// Bug: not checked against the mesh's vertex count either.
 static CScreenVertex s_screen[3000];
 
 // Projects the mesh and queues every visible face on its texture. A face
@@ -324,6 +325,8 @@ void C3dInstance::Draw(CRC* rc, const CMatrix& parent, int mirrored)
     int i;
     float oow;
 
+    // BUG-MODEL-002: skip this node's mesh if its vertex count exceeds the 3000-entry screen-vertex buffer.
+    if (nverts <= 3000) {
     if (m_identity) {
         for (i = 0; i < nverts; i++) {
             pt.Transform(verts[i], mat);
@@ -396,6 +399,8 @@ void C3dInstance::Draw(CRC* rc, const CMatrix& parent, int mirrored)
                 (*ptex)->m_queue = rec0;
             }
         }
+    }
+
     }
 
     std::list<C3dInstance*>::iterator it = m_children.begin();

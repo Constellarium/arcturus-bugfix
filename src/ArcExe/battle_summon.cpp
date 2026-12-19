@@ -67,15 +67,13 @@ void CBattleRecall::ChangeState(int state)
 {
     switch (m_kind) {
     case 0:
-        // Bug: there is no case for RECALL_STEPAWAY here, so
-        // the Juggler keeps the attack animation (held on its last
-        // frame) while it walks away. The other sprite kinds switch
-        // to their idle or walk set. Kept as in the original.
         switch (state) {
         case RECALL_IDLE:     SetAnim(0, 5, 2); break;
         case RECALL_APPROACH: SetAnim(4, 5, 2); break;
         case RECALL_ATTACK:   SetAnim(8, 5, 0); break;
         case RECALL_HIT:      SetAnim(12, 5, 0); break;
+        // BUG-BATTLE-022: the Juggler keeps its attack pose while it steps away.
+        case RECALL_STEPAWAY: SetAnim(4, 5, 2); break;
         }
         break;
     case 1:
@@ -784,7 +782,8 @@ bool CBattleRecall::SplashAt(float radius, int toParty, CVector pos, CBattleActo
             if (g_session.m_enemies[idx].m_battleObj) {
                 enemy = g_session.m_enemies[idx].m_battleObj;
                 if (except != enemy && enemy->Distance3d(pos.x, pos.y, pos.z) < radius) {
-                    enemy->Message(this, 0x2742, 10, 0, 0);
+                    // BUG-BATTLE-004: the summoned Juggler hits enemies for 10 instead of 3.
+                    enemy->Message(this, 0x2742, damage, 0, 0);
                     if (enemy->m_state != 0x2723 && enemy->m_state != 0x2724)
                         enemy->ShowDamage(damage, enemy->m_isParty, 0, 0, 0, 0, 0);
                     hit = true;
@@ -829,11 +828,8 @@ bool CBattleRecall::Splash(float radius, int toParty, CBattleActor* except)
             if (g_session.m_enemies[idx].m_battleObj) {
                 enemy = g_session.m_enemies[idx].m_battleObj;
                 if (except != enemy && enemy->Distance3d(m_pos.x, m_pos.y, m_pos.z) < radius) {
-                    // Bug: the enemy loop sends the fixed 10
-                    // instead of `damage`, so the Juggler takes 10 off
-                    // each enemy while a "3" is shown. Kept as in the
-                    // original.
-                    enemy->Message(this, 0x2742, 10, 0, 0);
+                    // BUG-BATTLE-004: the summoned Juggler hits enemies for 10 instead of 3.
+                    enemy->Message(this, 0x2742, damage, 0, 0);
                     if (enemy->m_state != 0x2723 && enemy->m_state != 0x2724)
                         enemy->ShowDamage(damage, enemy->m_isParty, 0, 0, 0, 0, 0);
                     hit = true;

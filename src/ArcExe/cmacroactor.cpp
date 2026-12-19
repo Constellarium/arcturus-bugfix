@@ -121,9 +121,9 @@ void CMacroActor::Animate()
                 m_baseAction = 0;
                 m_action = m_baseAction + dir;
                 int diff = (int)(m_lookAngle - m_bodyAngle);
-                // Bug: the wrap subtracts 180, not 360.
+                // BUG-MACRO-001: the wrap subtracts 180, not 360.
                 if (diff >= 180)
-                    diff -= 180;
+                    diff -= 360;
                 if (diff < -180)
                     diff += 360;
                 if (diff > 45)

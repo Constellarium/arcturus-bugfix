@@ -50,7 +50,6 @@ void CTokenizer::Tokenize(const std::string& line)
 
     m_words.erase(m_words.begin(), m_words.end());
 
-    // Bug: `buffer` has 1024 bytes and nothing checks `count`.
     for (int i = 0; i < len; i++)
     {
         switch (state)
@@ -65,8 +64,12 @@ void CTokenizer::Tokenize(const std::string& line)
             }
             else
             {
-                buffer[count] = line[i];
-                count++;
+                // BUG-RSA-010: a word longer than 1024 bytes overflows the tokenizer buffer.
+                if (count < (int)sizeof(buffer) - 1)
+                {
+                    buffer[count] = line[i];
+                    count++;
+                }
             }
             break;
 
@@ -80,15 +83,19 @@ void CTokenizer::Tokenize(const std::string& line)
             break;
 
         case 1:     // inside a word
-            // Bug: this runs inside words too, so "//" in the middle of a
-            // word ends the line, and the word before it is dropped.
-            if (line[i] == '/' && line[i + 1] == '/')
+            // BUG-RSA-012: // inside a word ends the line and drops the word before it.
+            if (line[i] == '/' && i + 1 < len && line[i + 1] == '/')
+            {
+                if (count > 0)
+                {
+                    buffer[count] = 0;
+                    m_words.push_back(std::string(buffer));
+                }
                 return;
+            }
             if (isspace(line[i]) && line[i] >= 0)
             {
-                // The test is on the position, not on the word length;
-                // it only skips the store for a space at the very start.
-                if (i != 0)
+                if (count > 0)
                 {
                     buffer[count] = 0;
                     m_words.push_back(std::string(buffer));
@@ -98,21 +105,29 @@ void CTokenizer::Tokenize(const std::string& line)
             }
             else if (line[i] == '"')
             {
-                // Bug: a quote inside a word throws away the bytes
-                // collected so far instead of storing them.
-                count = 0;
+                // BUG-RSA-011: a quote inside an unquoted word throws away the start of the word.
+                if (count > 0)
+                {
+                    buffer[count] = 0;
+                    m_words.push_back(std::string(buffer));
+                    count = 0;
+                }
                 state = 0;
             }
             else
             {
-                buffer[count] = line[i];
-                count++;
+                // BUG-RSA-010: a word longer than 1024 bytes overflows the tokenizer buffer.
+                if (count < (int)sizeof(buffer) - 1)
+                {
+                    buffer[count] = line[i];
+                    count++;
+                }
             }
             break;
         }
     }
 
-    if (state != 2 && i != 0)
+    if (state != 2 && count > 0)
     {
         buffer[count] = 0;
         m_words.push_back(std::string(buffer));
@@ -215,15 +230,18 @@ std::string __fastcall GetTag(const char* text, int index)
             if (num == index)
             {
                 i += 2;
-                // Bug: no limit on `n`; a tag longer than 255 bytes, or a
+                // BUG-RSA-014: no limit on `n`; a tag longer than 255 bytes, or a
                 // "<%" that is never closed, runs past `buffer`.
                 while (i < len)
                 {
-                    if (text[i] == '%' && text[i + 1] == '>')
+                    if (text[i] == '%' && i + 1 < len && text[i + 1] == '>')
                         break;
-                    buffer[n] = text[i];
+                    if (n < (int)sizeof(buffer) - 1)
+                    {
+                        buffer[n] = text[i];
+                        n++;
+                    }
                     i++;
-                    n++;
                 }
                 buffer[n] = 0;
                 return std::string(buffer);
@@ -233,10 +251,9 @@ std::string __fastcall GetTag(const char* text, int index)
         }
         i++;
     }
-    // Not reached: the callers stay below CountTags. `buffer` is not
-    // terminated here.
+    // BUG-RSA-032: an invalid tag index returns a string built from an uninitialised buffer.
     ShowError("keyword find error : invalid index");
-    return std::string(buffer);
+    return std::string("");
 }
 
 #if !defined(ARC_FAMILY_2001)
@@ -250,13 +267,15 @@ void __fastcall LoadMessages(const char* keyFile, const char* textFile)
 
     for (i = 0; i < 2; i++)
     {
-#if defined(ARC_RELEASE_CHINA)
+        // BUG-RSA-031: LoadMessages does not check that the file opened.
         if (!file.Open(fileNames[i], 0))
             return;
-#else
-        file.Open(fileNames[i], 0);
-#endif
         len = file.Size();
+        if (len < 0)
+        {
+            file.Close();
+            return;
+        }
         text = new char[len + 1];
         file.Read(text, len);
         file.Close();
@@ -278,7 +297,8 @@ void __fastcall LoadMessages(const char* keyFile, const char* textFile)
             }
             s_messages[i].push_back(s_line);    // a temporary std::string
         }
-        delete text;
+        // BUG-RSA-031: text is an array, so it needs delete[].
+        delete[] text;
         text = 0;
     }
 }

@@ -56,13 +56,11 @@ BOOL CALLBACK AssertDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
                 strcpy(clip, reportText);
                 GlobalUnlock(memory);
                 EmptyClipboard();
-                SetClipboardData(CF_TEXT, memory);
+                // BUG-DBG-001: the assert dialog frees memory it gave to the clipboard.
+                if (!SetClipboardData(CF_TEXT, memory))
+                    GlobalFree(memory);
             }
             CloseClipboard();
-            // Bug: after SetClipboardData the clipboard owns the memory,
-            // so it must not be freed here; when GlobalAlloc failed this
-            // frees NULL. Kept as in the original (the code never runs).
-            GlobalFree(memory);
         }
         break;
 

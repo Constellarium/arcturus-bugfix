@@ -57,8 +57,8 @@ void __fastcall MountArchive(cFile* file)
     file->Read(&offset, 4);             // the directory offset
     file->Read(&archiveRec->count, 4);
     if (archiveRec->count <= 0) {
-        // Bug: the record is freed, but the stream is neither
-        // closed nor deleted.
+        // BUG-RES-017: close and free the stream for an empty PAK archive.
+        delete file;
         delete archiveRec;
         archiveRec = 0;
     } else {
@@ -193,7 +193,9 @@ cFile* __cdecl VfsOpen(const char* path, int bufferSize)
     int i;
     int fd;
     char fileName[128];
-    // Bug: a path of 128 characters or more overflows fileName.
+    // BUG-RES-018: bound the path copy to fileName's 128-byte buffer.
+    if (!path || strlen(path) >= sizeof(fileName))
+        return 0;
     strcpy(fileName, path);
     for (i = 0; fileName[i] != 0; i++)
         if (fileName[i] == '/')

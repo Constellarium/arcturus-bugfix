@@ -119,6 +119,8 @@ bool CBitmapRes::Load(const char* name)
 
     if (info.bmiHeader.biBitCount == 8)
     {
+        // BUG-RES-024: heap-allocate the RLE row buffer sized for m_width instead of a fixed 2048-byte stack array.
+        BYTE* block = new BYTE[m_width * 4 + 4];
         // 8-bit: 0 is transparent (op 0), any other value is an opacity
         // (op 3).
         for (y = 0; y < m_height; y++)
@@ -126,7 +128,6 @@ bool CBitmapRes::Load(const char* name)
             int size = 0;
             int x = 0;
             int i;
-            BYTE block[2048];   // BUG-RES-024: no bound check
 
             while (x < m_width)
             {
@@ -166,20 +167,31 @@ bool CBitmapRes::Load(const char* name)
             memcpy(encoded, block, size);
             m_rows.push_back(encoded);
         }
+        delete[] block;
         delete pixels;
         pixels = 0;
         return true;
     }
 
+    // BUG-RES-025: validate g_gBitMask once before encoding 24-bit pixels.
+    if (g_gBitMask != 0x7E0 && g_gBitMask != 0x3E0)
+    {
+        ShowError("GBitMask is Unexpected value");
+        delete[] rgb;
+        delete[] packed;
+        return false;
+    }
+
     std::string maskName = std::string("a_") + std::string(name);
     if (!FileExists(maskName.c_str()))
     {
+        // BUG-RES-024: heap-allocate the RLE row buffer sized for m_width instead of a fixed 2048-byte stack array.
+        BYTE* work = new BYTE[m_width * 5 + 4];
         // 24-bit without an alpha picture: magenta is transparent.
         for (y = 0; y < m_height; y++)
         {
             int size = 0;
             BYTE* first;
-            BYTE work[2048];    // BUG-RES-024: no bound check
             BYTE* rle;
             int x = 0;
             int k = 0;
@@ -225,16 +237,15 @@ bool CBitmapRes::Load(const char* name)
             cur = first;
             for (k = 0; k < len; k++)
             {
-                WORD col;
+                WORD col = 0;
                 int b = cur[0];
                 int g = cur[1];
                 int r = cur[2];
                 if (g_gBitMask == 0x7E0)
-                    col = ((r << 8) & 0xF800) | ((g << 3) & 0x7C0) | ((b >> 3) & 0x1F); // BUG-RES-028
+                    // BUG-RES-028: keep all 6 green bits (0x7E0) in 565 format.
+                    col = ((r << 8) & 0xF800) | ((g << 3) & 0x7E0) | ((b >> 3) & 0x1F);
                 else if (g_gBitMask == 0x3E0)
                     col = ((r << 7) & 0x7C00) | ((g << 2) & 0x3E0) | ((b >> 3) & 0x1F);
-                else
-                    ShowError("GBitMask is Unexpected value");  // BUG-RES-025
                 work[size++] = LOBYTE(col);
                 work[size++] = HIBYTE(col);
                 cur += 3;
@@ -247,6 +258,7 @@ bool CBitmapRes::Load(const char* name)
             memcpy(rle, work, size);
             m_rows.push_back(rle);
         }
+        delete[] work;
     }
     else
     {
@@ -257,17 +269,36 @@ bool CBitmapRes::Load(const char* name)
 
         memory.Read(&bf, sizeof(BITMAPFILEHEADER));
         if (bf.bfType != 0x4D42)
-            return false;                       // BUG-RES-023 (leak)
+        {
+            // BUG-RES-023: free colour buffers and memory file on bad alpha picture.
+            ShowError(maskName.c_str());
+            memory.Free();
+            delete[] rgb;
+            delete[] packed;
+            return false;
+        }
         memory.Read(&info, sizeof(BITMAPINFOHEADER));
         if (info.bmiHeader.biBitCount != 8)
         {
+            // BUG-RES-023: free colour buffers and memory file on non-8-bit alpha picture.
             ShowError("Only 256 color format supported");
-            return false;                       // BUG-RES-023 (leak)
+            memory.Free();
+            delete[] rgb;
+            delete[] packed;
+            return false;
         }
 
-        // Bug: sized from the alpha picture, filled with the
-        // colour picture's rows.
-        pixels = new BYTE[info.bmiHeader.biWidth * info.bmiHeader.biHeight];
+        // BUG-RES-026: verify alpha dimensions match the colour picture and size with rounded m_width.
+        if (((info.bmiHeader.biWidth + 3) & ~3) != m_width
+            || info.bmiHeader.biHeight != m_height)
+        {
+            ShowError(maskName.c_str());
+            memory.Free();
+            delete[] rgb;
+            delete[] packed;
+            return false;
+        }
+        pixels = new BYTE[m_width * m_height];
         memory.Seek(bf.bfOffBits, 0);
         for (y = m_height - 1; y >= 0; y--)
         {
@@ -276,10 +307,11 @@ bool CBitmapRes::Load(const char* name)
         }
         memory.Free();
 
+        // BUG-RES-024: heap-allocate the RLE row buffer sized for m_width instead of a fixed 2048-byte stack array.
+        BYTE* work = new BYTE[m_width * 7 + 4];
         for (y = 0; y < m_height; y++)
         {
             int size = 0;
-            BYTE work[2048];    // BUG-RES-024: no bound check
             BYTE* rle;
             int x = 0;
 
@@ -312,16 +344,15 @@ bool CBitmapRes::Load(const char* name)
                     BYTE* cur = rgb + (y * m_width + x) * 3;
                     for (int i = 0; i < count; i++)
                     {
-                        WORD col;
+                        WORD col = 0;
                         int b = cur[0];
                         int g = cur[1];
                         int r = cur[2];
                         if (g_gBitMask == 0x7E0)
-                            col = ((r << 8) & 0xF800) | ((g << 3) & 0x7C0) | ((b >> 3) & 0x1F); // BUG-RES-028
+                            // BUG-RES-028: keep all 6 green bits (0x7E0) in 565 format.
+                            col = ((r << 8) & 0xF800) | ((g << 3) & 0x7E0) | ((b >> 3) & 0x1F);
                         else if (g_gBitMask == 0x3E0)
                             col = ((r << 7) & 0x7C00) | ((g << 2) & 0x3E0) | ((b >> 3) & 0x1F);
-                        else
-                            ShowError("GBitMask is Unexpected value");  // BUG-RES-025
                         work[size++] = LOBYTE(col);
                         work[size++] = HIBYTE(col);
                         cur += 3;
@@ -358,6 +389,7 @@ bool CBitmapRes::Load(const char* name)
             memcpy(rle, work, size);
             m_rows.push_back(rle);
         }
+        delete[] work;
         delete pixels;
         pixels = 0;
     }

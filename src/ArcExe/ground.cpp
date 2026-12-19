@@ -136,6 +136,13 @@ bool C3dGround::Load(const char* name)
     num.Read(&width, 4);
     num.Read(&ret, 4);
 
+    // BUG-RES-002: reject texture counts that exceed the 1000-entry s_gndTextures table.
+    if (res < 0 || res > 1000) {
+        ShowError("Illegal File Format");
+        num.Free();
+        return false;
+    }
+
     char buf[80];
     int i;
     int heal;
@@ -153,7 +160,8 @@ bool C3dGround::Load(const char* name)
             num.Read(&rec, 0x84);
             cell = GetCell(heal, i);
 
-            if (rec.top == -1) {
+            // BUG-RES-002: treat out-of-range cell texture indices as no texture.
+            if (rec.top < 0 || rec.top >= res) {
                 cell->m_top.tex = 0;
                 m_flags[i * m_width + heal].top = 0;
             } else if (g_gameFrame->HasWorldValue(s_gndTextures[rec.top])) {
@@ -166,7 +174,7 @@ bool C3dGround::Load(const char* name)
                 m_flags[i * m_width + heal].top = 0;
             }
 
-            if (rec.front == -1) {
+            if (rec.front < 0 || rec.front >= res) {
                 cell->m_front.tex = 0;
                 m_flags[i * m_width + heal].front = 0;
             } else if (g_gameFrame->HasWorldValue(s_gndTextures[rec.front])) {
@@ -179,7 +187,7 @@ bool C3dGround::Load(const char* name)
                 m_flags[i * m_width + heal].front = 0;
             }
 
-            if (rec.side == -1) {
+            if (rec.side < 0 || rec.side >= res) {
                 cell->m_side.tex = 0;
                 m_flags[i * m_width + heal].side = 0;
             } else if (g_gameFrame->HasWorldValue(s_gndTextures[rec.side])) {

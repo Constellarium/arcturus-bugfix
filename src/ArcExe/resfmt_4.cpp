@@ -244,9 +244,13 @@ bool C3dModelRes::Load(const char* name)
     delete[] nameTbl;
     nameTbl = 0;
 
-    // Bug: a missing root (or parent below) is used without a
-    // check.
+    // BUG-RES-004: guard against missing root or parent nodes in malformed RSM files.
     C3dModelNode* first = FindNode(rootStr.c_str());
+    if (!first) {
+        ShowError("\xc0\xdf\xb8\xf8\xb5\xc8 \xc6\xf7\xb8\xcb\xc0\xc7 \xb8\xf0\xb5\xa8\xc6\xc4\xc0\xcf\xc0\xd3.");
+        mbuf.Free();
+        return false;
+    }
     first->m_posKeys.Load(&mbuf);
 
     std::list<C3dModelNode*>::iterator itr = m_nodes.begin();
@@ -254,7 +258,8 @@ bool C3dModelRes::Load(const char* name)
         if (!(*itr)->m_parentName.empty()) {
             C3dModelNode* parent = FindNode((*itr)->m_parentName.c_str());
             (*itr)->m_parent = parent;
-            parent->m_children.push_back(*itr);
+            if (parent)
+                parent->m_children.push_back(*itr);
         }
         itr++;
     }
@@ -378,8 +383,6 @@ void C3dAnimNode::Light(const CMatrix& world, int frame, const CVector& dir,
                         const CVector& color, const CVector& ambient,
                         int shadeType, int alpha)
 {
-    // Bug: neither table is checked against the node's face or
-    // vertex count.
     static CVector s_faceNormals[1000];
     static CVector s_vertNormals[1000];
     int g;
@@ -387,6 +390,10 @@ void C3dAnimNode::Light(const CMatrix& world, int frame, const CVector& dir,
     int faceNo;
     std::list<int> groups[32];
     std::list<int>::iterator it;
+
+    // BUG-RES-003: fall back to flat shading if the node exceeds the 1000-entry smooth-lighting tables.
+    if (shadeType == 2 && (m_faceCount > 1000 || m_vertCount > 1000))
+        shadeType = 1;
 
     switch (shadeType) {
     case 0:
@@ -614,17 +621,25 @@ bool C3dAnimModelRes::Load(const char* name)
     mbuf.Load(&df);
     df.Close();
 
-    // Bug: the id is read and the target one prepared, but
-    // they are never compared, and the version is only used to pick the
-    // optional fields.
+    // BUG-RES-030: validate the RSX magic ("GRSX") and version before reading counts.
     char target[5] = "GRSX";
     BYTE verMajor;
     char id[5];
     mbuf.Read(id, 4);
     id[4] = 0;
+    if (strcmp(id, target)) {
+        ShowError("\xc0\xdf\xb8\xf8\xb5\xc8 \xc6\xf7\xb8\xcb\xc0\xc7 \xb8\xf0\xb5\xa8\xc6\xc4\xc0\xcf\xc0\xd3.");
+        mbuf.Free();
+        return false;
+    }
     BYTE verMinor;
     mbuf.Read(&verMajor, 1);
     mbuf.Read(&verMinor, 1);
+    if (verMajor != 1 || verMinor > 3) {
+        ShowError("\xc1\xf6\xbf\xf8\xb5\xc7\xc1\xf6 \xbe\xca\xb4\xc2 \xb9\xf6\xc1\xaf\xc0\xd4\xb4\xcf\xb4\xd9. \xb3\xbb\xbf\xeb\xb9\xb0\xc0\xcc \xb1\xfa\xc1\xae\xc0\xd6\xc0\xbb \xbc\xf6 \xc0\xd6\xbd\xc0\xb4\xcf\xb4\xd9");
+        mbuf.Free();
+        return false;
+    }
     if (verMajor == 1 && verMinor >= 2) {
         mbuf.Read(&m_scale, 4);
         mbuf.Read(&m_offset, 0xC);
@@ -662,7 +677,10 @@ bool C3dAnimModelRes::Load(const char* name)
         int marker;
         mbuf.Read(&marker, 4);
         if (marker != 0x12345678) {
-            // Bug: the node, its frames and the name array leak.
+            // BUG-RES-029: free the unlinked node and texture name array on corrupt RSX marker.
+            delete pNew;
+            delete[] nameTbl;
+            mbuf.Free();
             ShowError("data corrupt");
             return false;
         }
@@ -710,7 +728,9 @@ bool C3dAnimModelRes::Load(const char* name)
         int closing;
         mbuf.Read(&closing, 4);
         if (closing != 0x12345678) {
-            // Bug: the name array leaks.
+            // BUG-RES-029: free the texture name array on corrupt RSX closing marker.
+            delete[] nameTbl;
+            mbuf.Free();
             ShowError("data corrupt");
             return false;
         }
@@ -722,13 +742,14 @@ bool C3dAnimModelRes::Load(const char* name)
     nameTbl = 0;
 #endif
 
-    // Bug: a missing parent is used without a check.
+    // BUG-RES-004: guard against a missing parent node in malformed RSX files.
     std::list<C3dAnimNode*>::iterator itr = m_nodes.begin();
     while (itr != m_nodes.end()) {
         if (!(*itr)->m_parentName.empty()) {
             C3dAnimNode* parent = FindNode((*itr)->m_parentName.c_str());
             (*itr)->m_parent = parent;
-            parent->m_children.push_back(*itr);
+            if (parent)
+                parent->m_children.push_back(*itr);
         }
         itr++;
     }

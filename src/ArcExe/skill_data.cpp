@@ -17,12 +17,16 @@
 
 CSkillMgr g_skillTable;
 
-// Bug: the error box does not stop the lookup; the caller gets
-// a pointer outside the array.
+// BUG-SKILL-003: GetSkillTypeInfo returned an out-of-bounds pointer on an invalid index.
 SkillTypeInfo* CSkillMgr::GetSkillTypeInfo(int index)
 {
     if (index < 0 || index >= m_count)
+    {
         ShowError("Error In SkillTypeInfo CSkillMgr :: GetSkillTypeInfo(int index)");
+        if (m_count <= 0)
+            return NULL;
+        index = index < 0 ? 0 : m_count - 1;
+    }
     return &m_records[index];
 }
 
@@ -196,29 +200,22 @@ int CSkillMgr::Load(const char* name)
             m_count = tz[0] == "#skill" ? m_count + 1 : m_count;
     }
 
-    // Bug: tags after the last #end write the record past the
-    // end of this array.
     m_records = new SkillTypeInfo[m_count];
 
     // Pass 2: fill the records.
-    // Bug: this pass reads lines of at most 255 characters,
-    // pass 1 up to 1023; a longer line ends the load early.
-    // Bug: the tags read their words without checking how many
-    // the line has.
+    // BUG-SKILL-005, BUG-SKILL-006, BUG-SKILL-007: use ReadLine in both passes,
+    // check tag word counts and "< ... >" bounds, and ignore tags past m_count.
     while (src)
     {
         std::string kname;
         std::string ename;
-        char text[256];
-        src.getline(text, 256);
-        tz.Split(std::string(text));
+        tz.ReadLine(src);
         if (tz.size())
         {
+            if (cur >= m_count)
+                continue;
             if (tz[0] == "#skill")
             {
-                // The words between the first "<" and ">" make the name,
-                // the words of the second pair the English name. A
-                // missing ">" reads past the words (bug).
                 k = 1;
                 nameNo = 0;
                 while (tz.size() > k)
@@ -226,7 +223,7 @@ int CSkillMgr::Load(const char* name)
                     if (tz[k] == "<")
                     {
                         k++;
-                        while (tz[k] != ">")
+                        while (k < (int)tz.size() && tz[k] != ">")
                         {
                             if (nameNo == 0)
                             {
@@ -242,7 +239,7 @@ int CSkillMgr::Load(const char* name)
                             }
                             k++;
                         }
-                        if (tz[k] == ">")
+                        if (k < (int)tz.size() && tz[k] == ">")
                             nameNo++;
                     }
                     k++;
@@ -290,95 +287,91 @@ int CSkillMgr::Load(const char* name)
             }
             else if (tz[0] == "#cost")
             {
-                if (tz.size() < 2)
-                {
-                    m_records[cur].cost[0] = 0;
-                    m_records[cur].cost[1] = 0;
-                    m_records[cur].cost[2] = 0;
-                }
-                else
-                {
-                    m_records[cur].cost[0] = atoi(tz[1].c_str());
-                    m_records[cur].cost[1] = atoi(tz[2].c_str());
-                    m_records[cur].cost[2] = atoi(tz[3].c_str());
-                }
+                m_records[cur].cost[0] = tz.size() > 1 ? atoi(tz[1].c_str()) : 0;
+                m_records[cur].cost[1] = tz.size() > 2 ? atoi(tz[2].c_str()) : 0;
+                m_records[cur].cost[2] = tz.size() > 3 ? atoi(tz[3].c_str()) : 0;
             }
             else if (tz[0] == "#power")
             {
-                if (tz[1][0] == '+')
-                    m_records[cur].powerSign = 0;
-                else
-                    m_records[cur].powerSign = 1;
-                m_records[cur].power = atoi(tz[1].c_str());
+                if (tz.size() >= 2)
+                {
+                    if (!tz[1].empty() && tz[1][0] == '+')
+                        m_records[cur].powerSign = 0;
+                    else
+                        m_records[cur].powerSign = 1;
+                    m_records[cur].power = atoi(tz[1].c_str());
+                }
             }
             else if (tz[0] == "#targettype")
             {
-                m_records[cur].targetType = atoi(tz[1].c_str());
+                if (tz.size() >= 2)
+                    m_records[cur].targetType = atoi(tz[1].c_str());
             }
             else if (tz[0] == "#effect")
             {
-                m_records[cur].effect[0] = atoi(tz[1].c_str());
-                m_records[cur].effect[1] = atoi(tz[2].c_str());
-                m_records[cur].effect[2] = atoi(tz[3].c_str());
-                m_records[cur].effect[3] = atoi(tz[4].c_str());
-                m_records[cur].effect[4] = atoi(tz[5].c_str());
-                m_records[cur].effect[5] = atoi(tz[6].c_str());
+                for (int ei = 0; ei < 6; ei++)
+                    m_records[cur].effect[ei] = (int)tz.size() > ei + 1 ? atoi(tz[ei + 1].c_str()) : 0;
             }
             else if (tz[0] == "#key")
             {
-                // Bug: no length check on the 4-byte field.
-                strcpy(m_records[cur].key, tz[1].c_str());
+                // BUG-SKILL-004: copy at most 3 characters into the 4-byte key field and NUL-terminate.
+                if (tz.size() >= 2)
+                {
+                    strncpy(m_records[cur].key, tz[1].c_str(), 3);
+                    m_records[cur].key[3] = '\0';
+                }
             }
             else if (tz[0] == "#stateid")
             {
                 // Eight 0/1 words, the first is bit 0.
-                m_records[cur].stateBits = atoi(tz[1].c_str())
-                    + atoi(tz[2].c_str()) * 2
-                    + atoi(tz[3].c_str()) * 4
-                    + atoi(tz[4].c_str()) * 8
-                    + atoi(tz[5].c_str()) * 16
-                    + atoi(tz[6].c_str()) * 32
-                    + atoi(tz[7].c_str()) * 64
-                    + atoi(tz[8].c_str()) * 128;
+                int bits = 0;
+                for (int bi = 0; bi < 8; bi++)
+                    if ((int)tz.size() > bi + 1)
+                        bits += atoi(tz[bi + 1].c_str()) << bi;
+                m_records[cur].stateBits = bits;
             }
             else if (tz[0] == "#restorestateid")
             {
-                m_records[cur].restoreBits = atoi(tz[1].c_str())
-                    + atoi(tz[2].c_str()) * 2
-                    + atoi(tz[3].c_str()) * 4
-                    + atoi(tz[4].c_str()) * 8
-                    + atoi(tz[5].c_str()) * 16
-                    + atoi(tz[6].c_str()) * 32
-                    + atoi(tz[7].c_str()) * 64
-                    + atoi(tz[8].c_str()) * 128;
+                int bits = 0;
+                for (int bi = 0; bi < 8; bi++)
+                    if ((int)tz.size() > bi + 1)
+                        bits += atoi(tz[bi + 1].c_str()) << bi;
+                m_records[cur].restoreBits = bits;
             }
             else if (tz[0] == "#level")
             {
-                m_records[cur].level = atoi(tz[1].c_str());
+                if (tz.size() >= 2)
+                    m_records[cur].level = atoi(tz[1].c_str());
             }
             else if (tz[0] == "#classtype")
             {
-                m_records[cur].classType = atoi(tz[1].c_str());
+                if (tz.size() >= 2)
+                    m_records[cur].classType = atoi(tz[1].c_str());
             }
             else if (tz[0] == "#duration")
             {
-                m_records[cur].range = atoi(tz[1].c_str());
+                if (tz.size() >= 2)
+                    m_records[cur].range = atoi(tz[1].c_str());
             }
             else if (tz[0] == "#splash")
             {
-                m_records[cur].splash = atoi(tz[1].c_str());
+                if (tz.size() >= 2)
+                    m_records[cur].splash = atoi(tz[1].c_str());
             }
             else if (tz[0] == "#enlevel")
             {
-                m_records[cur].minLevel = atoi(tz[1].c_str());
+                if (tz.size() >= 2)
+                    m_records[cur].minLevel = atoi(tz[1].c_str());
             }
             else if (tz[0] == "#probability")
             {
-                m_records[cur].probability = atoi(tz[1].c_str());
+                if (tz.size() >= 2)
+                    m_records[cur].probability = atoi(tz[1].c_str());
             }
             else if (tz[0] == "#attr")
             {
-                m_records[cur].attr = atoi(tz[1].c_str());
+                if (tz.size() >= 2)
+                    m_records[cur].attr = atoi(tz[1].c_str());
             }
             else
             {
