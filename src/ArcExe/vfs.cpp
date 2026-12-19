@@ -92,27 +92,18 @@ void __fastcall MountArchive(cFile* file)
 // Frees every archive. Nothing calls it.
 void UnmountAll()
 {
-    PakArchive* archive = 0;
-    // Bug: archive is reset to 0 after each pass, so the loop runs
-    // while g_archives is not 0. When the head is the last archive it is
-    // freed, but g_archives still points to it, so the next pass reads the
-    // freed record and frees it again.
-    while (archive != g_archives) {
-        if (g_archives->next != 0) {
-            archive = g_archives->next;
-            g_archives->next = archive->next;
-        } else {
-            archive = g_archives;
-        }
+    // BUG-RES-016: unlink each archive from g_archives before freeing it so
+    // the last record is not freed twice.
+    while (g_archives != 0) {
+        PakArchive* archive = g_archives;
+        g_archives = archive->next;
         VfsClose(archive->file);
-        delete archive->entries[0];
+        delete[] (char*)archive->entries[0];
         archive->entries[0] = 0;
-        delete archive->entries;
+        delete[] archive->entries;
         archive->entries = 0;
         delete archive;
-        archive = 0;
     }
-    g_archives = 0;
 }
 
 #if defined(ARC_RELEASE_E3)

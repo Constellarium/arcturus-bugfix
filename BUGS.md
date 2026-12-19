@@ -178,7 +178,7 @@ Catalog of bugs in the Arcturus game and launcher source, with their status. **F
 | BUG-FIELD-003 | a party reorder during a `moveto` fade overwrites the arrival position | Fixed |
 | BUG-FIELD-004 | placed actors are never lifted onto models above them (party members stuck in the ground) | Fixed |
 | BUG-FIELD-005 | a zone push-back can be jumped over or cancelled by a party reorder | Open. Requires reworking field zone push-back and party-reorder interaction; deferred. |
-| BUG-FIELD-006 | script labels are found by substring, so some map objects run another object's handler | Open. Switching label lookup from substring to exact match risks breaking shipped scripts that rely on partial names. |
+| BUG-FIELD-006 | script labels are found by substring, so some map objects run another object's handler | Open (won't fix). Shipped scripts in every release rely on partial matching (e.g. the three `valkenswaard_3f` chests have doubled prefixes, and `tynie`'s stream uses a shorter name); even exact-first matching would break `phila_dungeon04`'s `나가기` exit, whose own label is an empty stub that only works by hitting `오른쪽나가기::Enter`. |
 | BUG-FIELD-007 | a click on the compass ring always plays the click sound | Fixed |
 | BUG-FIELD-008 | the `choose` menu scan can run past the end of the script | Fixed |
 | BUG-FIELD-009 | placing the party leaks the trail records | Fixed |
@@ -239,6 +239,8 @@ Catalog of bugs in the Arcturus game and launcher source, with their status. **F
 | BUG-BATTLE-042 | releasing the party's hold tests a constant instead of the hold state | Fixed |
 | BUG-BATTLE-043 | Celine's dash 0x2766 ends in the lift 0x2754, so her finisher 0x2767 never runs | Fixed |
 | BUG-BATTLE-044 | `MagicDamage` reads a party flag for enemy targets | Fixed |
+| BUG-BATTLE-045 | fighters get stuck on multi-box models and blocked tiles during battle movement | Open. Battle movement walks in a straight line and `PushOutOfModel` only pushes out of the first box it hits before re-testing; on multi-box or angled props (such as the overturned car in `eden_city01`) or when trapped inside an obstacle, every step snaps back to the previous position. |
+| BUG-BATTLE-046 | the battle-start leap bypasses walk-grid and model collision, trapping fighters on podiums or bridges | Open. State `0x272E` skips `Integrate()` and only checks `IsSolid` (ignoring the walk grid), so leaping party members can land on unwalkable cells, isolated structures (such as the podiums in `elhive_inter0`), or above/below bridges (such as `2_dome_field01`–`03`) and get boxed in once normal collision resumes. |
 | BUG-BEV-001 | `warp` reads its coordinates from the wrong words | Fixed |
 | BUG-BEV-002 | `sysex quake` word counts are off by one | Fixed |
 | BUG-BEV-003 | `sysex crowd` reads a fixed-slot time from a missing word | Fixed |
@@ -292,7 +294,7 @@ Catalog of bugs in the Arcturus game and launcher source, with their status. **F
 | BUG-RES-013 | a read of 0 bytes at the end of a memory file fails | Fixed |
 | BUG-RES-014 | a scrap name without a closing `>` reads past the last word | Fixed |
 | BUG-RES-015 | the scrap text assumes CR LF line ends | Fixed |
-| BUG-RES-016 | `UnmountAll` frees the last archive twice | Open. Archive UnmountAll double-free fix not yet applied. |
+| BUG-RES-016 | `UnmountAll` frees the last archive twice | Fixed |
 | BUG-RES-017 | an empty PAK leaks its stream | Fixed |
 | BUG-RES-018 | `VfsOpen` copies the path into a 128-byte buffer without a length check | Fixed |
 | BUG-RES-019 | `VfsScanf` writes numbers and strings without a length limit | Open. VfsScanf output buffer length limits require caller API changes; deferred. |
