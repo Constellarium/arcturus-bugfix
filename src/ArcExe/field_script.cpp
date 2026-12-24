@@ -868,7 +868,8 @@ void CArcturusFrame::RunScript(int line, std::string name, CIfStack* ifStack)
                 else if (tok[0] == "shout")
                     m_messageStyle = 1;
                 else if (tok[0] == "ear")
-                    m_messageStyle = 2;
+                    // BUG-RSA-018: `ear` is drawn like `monologue`.
+                    m_messageStyle = 3;
                 else if (tok[0] == "monologue")
                     m_messageStyle = 2;
                 else
