@@ -3631,7 +3631,8 @@ void UIItemMode::Select(int n)
 // chosen skin, then the status bar.
 void UIItemMode::Draw2d(CRC* rc)
 {
-    char name[40];
+    // BUG-UI-011: a custom skin name is "skin\" plus a file name.
+    char name[MAX_PATH + 8];
     std::list<UIObject*>::iterator it = m_children.begin();
     while (it != m_children.end()) {
         UIObject* child = *it;
@@ -3641,8 +3642,11 @@ void UIItemMode::Draw2d(CRC* rc)
     m_cur->Draw2d(rc);
     // Skins 0 to 23 are the game's own pictures; the later ones are
     // named in g_skinNames, which starts at skin 24.
-    if (g_session.m_skin > 0x17)
-        strcpy(name, g_skinNames[g_session.m_skin - 0x18]);
+    // BUG-UI-011: a saved custom skin may no longer be in the folder.
+    if (g_session.m_skin > 0x17 && GetSkinName(g_session.m_skin - 0x18))
+        strcpy(name, GetSkinName(g_session.m_skin - 0x18));
+    else if (g_session.m_skin > 0x17)
+        strcpy(name, "UserInterface\\desktop1.bmp");
     else
         sprintf(name, "UserInterface\\desktop%d.bmp", g_session.m_skin);
 #if defined(ARC_RELEASE_E3)

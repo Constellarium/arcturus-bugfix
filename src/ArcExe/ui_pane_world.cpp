@@ -44,6 +44,14 @@ static int s_diaryFrame = 0;                    // 00E2D1B8
 
 char** g_skinNames = 0;                         // 00E2D1BC
 
+// BUG-UI-011: see UIPanes.h.
+const char* GetSkinName(int index)
+{
+    if (g_skinNames == 0 || index < 0 || index >= s_skinCount)
+        return 0;
+    return g_skinNames[index];
+}
+
 // ---------------------------------------------------------------------
 // UIStatusTab
 
@@ -831,7 +839,8 @@ void UITacticsTab::OnWheel()
 // Then the texts are filled in once.
 UIOptionPane::UIOptionPane()
 {
-    char path[260];
+    // BUG-UI-011: "skin\" plus a file name of up to MAX_PATH - 1 characters.
+    char path[MAX_PATH + 8];
     HANDLE hFind;
     int count;
     WIN32_FIND_DATA wfd;
@@ -862,9 +871,12 @@ UIOptionPane::UIOptionPane()
                     sprintf(path, "skin\\%s", wfd.cFileName);
                     g_skinNames[count] = new char[strlen(path) + 1];
                     strcpy(g_skinNames[count++], path);
-                } while (FindNextFile(hFind, &wfd));
+                } while (count < s_skinCount && FindNextFile(hFind, &wfd));
                 FindClose(hFind);
             }
+            else
+                count = 0;
+            s_skinCount = count;
         }
     }
 

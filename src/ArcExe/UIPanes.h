@@ -341,6 +341,8 @@ protected:
 // The skin bitmaps found by the option page: "skin\name.bmp", one per
 // file in bmp/skin. Also read by UIItemMode.
 extern char** g_skinNames;                      // 00E2D1BC
+// BUG-UI-011: custom skin `index` (0 = skin 24), or 0 if it is not in the folder.
+const char* GetSkinName(int index);
 
 // Tab 0 of the menu (0x64 bytes): the party column on
 // the left and the Status / Item / Equip / Magic / Skill pages.
