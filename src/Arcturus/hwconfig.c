@@ -292,7 +292,9 @@ ok_button:
                 continue;
             memcpy(g_settings.guidDevice, mode->guidDevice, 16);
             memcpy(g_settings.guidDriver, mode->guidDriver, 16);
-            strcpy(g_settings.deviceName, mode->name);
+            /* BUG-LNCH-002: deviceName holds 0x28 bytes. */
+            strncpy(g_settings.deviceName, mode->name, 0x27);
+            g_settings.deviceName[0x27] = 0;
             if (strstr(mode_text, "ode") != 0) {
                 g_settings.isFullScreenMode = 0;
                 g_settings.Width = 0x280;
@@ -539,6 +541,9 @@ ok_button:
             do {
                 ch = *src;
                 src++;
+                /* BUG-LNCH-002: stop at the end of deviceName. */
+                if (dst == g_settings.deviceName + 0x27)
+                    ch = 0;
                 *dst = ch;
                 dst++;
             } while (ch != 0);
