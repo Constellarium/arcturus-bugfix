@@ -145,6 +145,38 @@ CArcturusFrame::CArcturusFrame()
     m_prevState = -1;
     m_groundCursor = false;
     m_dispBmpOn = 0;
+    // BUG-START-004: weather and effect mode are read before anything writes them.
+    m_fieldMusicGroup = -1;
+    m_fieldMusicTrack = -1;
+    m_eventRunning = 0;
+    m_4C4 = 0;
+    m_4CC = 0;
+    m_4D4 = 0;
+    m_4DC = 0;
+    m_4E4 = 0;
+    m_4EC = 0;
+    m_4F4 = 0;
+    m_4FC = 0;
+    m_comboHits = 0;
+    m_comboTimer = 0;
+    m_targetKind = 0;
+    m_eventStart = 0;
+    m_52C = 0;
+    m_cursorMode = 0;
+    m_messageChar = 0;
+    m_turning = 0;
+    m_fxMode = 0;
+    m_vilTime = 0;
+    m_weather = 0;
+    m_rainTilt = 0.0f;
+    m_snowAtCamera = 0;
+    m_snowFall = 0;
+    m_snowB = 0;
+    m_quakeAxis = 0;
+    m_savedDistance = 0.0f;
+    m_savedDistanceStep = 0.0f;
+    m_uiB44 = 0;
+    m_uiB4C = 0;
 }
 
 // The rain drops are freed first; the members are destroyed after.

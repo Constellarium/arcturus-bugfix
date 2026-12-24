@@ -71,6 +71,7 @@ Catalog of bugs in the Arcturus game and launcher source, with their status. **F
 | BUG-START-001 | the executable's folder is computed and then thrown away | Fixed |
 | BUG-START-002 | the top-level registry key is closed before the open is checked | Fixed |
 | BUG-START-003 | a quoted command line without a closing quote | Fixed |
+| BUG-START-004 | 30 `CArcturusFrame` members are set by neither the constructor nor `Begin`, and `m_weather` and `m_fxMode` are read every frame before anything writes them | Fixed |
 | BUG-DBG-001 | the assert dialog frees memory it gave to the clipboard | Fixed |
 
 ## Graphics and windowing
