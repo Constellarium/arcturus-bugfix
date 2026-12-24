@@ -1206,8 +1206,10 @@ void CArcturusFrame::RunScript(int line, std::string name, CIfStack* ifStack)
             else if (tok[0] == "setactspeed")
             {
                 CActor* actor = GetWorld()->FindMapActor(name);
-                if (actor)
-                    actor->Message(0, 0x10, atoi(tok[1].c_str()), 0, 0);
+                // BUG-RSA-029: `setactspeed 0` is not rejected and makes the animation divide by zero.
+                int spd = atoi(tok[1].c_str());
+                if (actor && spd > 0)
+                    actor->Message(0, 0x10, spd, 0, 0);
             }
             else if (tok[0] == "joinparty")
             {
