@@ -38,6 +38,8 @@ Catalog of bugs in the Arcturus game and launcher source, with their status. **F
 | BUG-RSA-031 | `LoadMessages` does not check that the message file opened, and frees its buffer with scalar `delete` | Fixed |
 | BUG-RSA-032 | `GetTag` returns a string built from an uninitialised buffer for an invalid tag index | Fixed |
 | BUG-RSA-033 | the dialogue word-wrap lookahead tests a signed `char` for a DBCS lead byte, so the test never fires, and the skip can run past the end of the text | Fixed |
+| BUG-RSA-034 | the field and cutscene message box draws a missing portrait through a NULL pointer (battle copy checks it) | Fixed. Claude NEW-RSA-001. 9 shipped cutscene records name a portrait that is not in the archives, and the BUG-RSA-011 fix makes three more played lines use a sentence as the portrait name. DirectDraw renderer only. |
+| BUG-RSA-035 | the word-wrap lookahead at the end of the text leaves out the last character, so a last word one character too wide is not wrapped | Open. Claude NEW-RSA-002. Cosmetic. |
 | BUG-DIARY-001 | an unknown `<%keyword%>` writes just before the diary scrap array | Fixed |
 
 ## Save system
@@ -68,6 +70,7 @@ Catalog of bugs in the Arcturus game and launcher source, with their status. **F
 | BUG-AUD-001 | `CWave` leaks the file buffer on a malformed `.wav` | Fixed |
 | BUG-AUD-002 | A failed sound buffer is recorded as loaded and played through a NULL pointer | Fixed |
 | BUG-AUD-003 | playing a sound whose file is missing reads through a NULL pointer | Fixed |
+| BUG-AUD-004 | `CWave::LoadFile` trusts the file size and the chunk lengths in the file, so a truncated or malformed `.wav` reads past the buffer | Open. Claude NEW-AUD-001. Malformed files only; no shipped file reaches it. |
 | BUG-START-001 | the executable's folder is computed and then thrown away | Fixed |
 | BUG-START-002 | the top-level registry key is closed before the open is checked | Fixed |
 | BUG-START-003 | a quoted command line without a closing quote | Fixed |
@@ -101,6 +104,7 @@ Catalog of bugs in the Arcturus game and launcher source, with their status. **F
 | BUG-GFX-021 | destroying a texture from the second list erases with the first list's iterator | Fixed |
 | BUG-GFX-022 | LoadTexture stores the file name in a leftover local | Fixed |
 | BUG-GFX-023 | `CRC::DrawSky` does not fix up the vertical texture-wrap seam | Fixed |
+| BUG-GFX-024 | `CVector::Normalize` divides by zero for a zero-length vector, so zero-area faces give smooth-shaded models NaN normals and darken their corners | Fixed. Claude NEW-GFX-001. Visible on shipped models; a fix changes their lighting. |
 
 ## User interface and input
 
@@ -116,6 +120,7 @@ Catalog of bugs in the Arcturus game and launcher source, with their status. **F
 | BUG-UI-008 | the vertical scroll bar thumb hover tests y against the bar's x | Fixed |
 | BUG-UI-009 | the spin box's right arrow only answers on its upper half | Fixed |
 | BUG-UI-010 | casting from the magic or skill page checks and pays the cost of the wrong spell | Fixed |
+| BUG-UI-011 | a custom desktop skin with a long file name overflows a 40-byte name, and a saved skin number past the skins still in the folder indexes past the skin list | Fixed. Claude NEW-UI-001. Depends on the player's own skin files. |
 | BUG-INPUT-001 | the game-pad button mask uses `i + 1` instead of `1 << i` | Fixed |
 | BUG-INPUT-002 | mouse interaction range is measured on the screen, not in the world | Open. Reverted: world-distance reach check broke normal mouse click interactions; needs further tuning. |
 | BUG-INPUT-003 | input recording and playback have no length check | Open. Affects only the unused/debug input-recording subsystem; deferred. |
@@ -134,6 +139,9 @@ Catalog of bugs in the Arcturus game and launcher source, with their status. **F
 | BUG-ITEM-005 | an item type outside 0-14 writes through an unset pointer | Fixed |
 | BUG-ITEM-006 | one link kind for two linked skills or spells | Open. Requires extending item data structures with a second link-kind field across callers. |
 | BUG-ITEM-007 | the item loader shares the monster loader's parsing faults | Fixed |
+| BUG-ITEM-008 | an `#item` without `#end` leaves unset pointers in `m_items` | Open. Claude NEW-ITEM-001. Bad data only. |
+| BUG-ITEM-009 | item records start with garbage, so an `#item` without `#type`, `#price` or `#param` gets random values | Open. Claude NEW-ITEM-002. Bad data only. |
+| BUG-ITEM-010 | unknown item keys from `FindKey` are used as −1 by field and battle `dropitem`, `#key` in an `if`, cutscene `getitem` and the battle-set `item` drop | Open. Claude NEW-ITEM-003. Bad data only. |
 
 ## Skills
 
@@ -193,6 +201,13 @@ Catalog of bugs in the Arcturus game and launcher source, with their status. **F
 | BUG-FIELD-015 | field `activate` wakes the script's own actor | Fixed |
 | BUG-FIELD-016 | `setfog` checks the range after dividing by 100 | Fixed |
 | BUG-FIELD-017 | `darkscreen` clamps the level after storing it in a byte | Fixed |
+| BUG-FIELD-018 | `choose` with more than 10 options writes past `m_choiceText[10]` | Open. Claude NEW-FIELD-001. Bad data only; the largest shipped menu has exactly 10 options. |
+| BUG-FIELD-019 | the `RunScript` skips for `if`, `else` and `break` do not stop at the end of the script, so a script missing `endif`, `endchoose` or `end` reads past the lines | Open. Claude NEW-FIELD-002. Bad data only. |
+| BUG-FIELD-020 | a bare `addangle` reads the missing word through `operator[]`, which shows two error boxes | Open. Claude NEW-FIELD-003. `ghelna.scr` (`ghelna_field02::Enter`) has one; the camera still turns by 0. |
+| BUG-FIELD-021 | `moveaccel` to the point an actor already stands on divides by zero, so the actor gets a NaN position and never finishes the move | Open. Claude NEW-FLOAT-001. No shipped case found. |
+| BUG-FIELD-022 | unknown character names from `FindCharacter` are used as `m_chars[-1]` in field `%who`, `copyplayer`, `averageexp`, `addmagic`, `addskill`, battle `addmagic`, `addskill`, `intrudeplayer`, `IntrudePlayer`, and the `setparty` and `#name` start data | Open. Claude NEW-LOOKUP-001, character part. Bad data only. |
+| BUG-FIELD-023 | a sprite name without `.` makes `replace(find("."))` throw and end the game, in the RSW actors, and the battle, field and cutscene `setspr` | Open. Claude NEW-LOOKUP-002. Bad data only. |
+| BUG-FIELD-024 | the field and battle expression tokenizers copy a word into `char buf[80]` without a bound | Open. Claude NEW-LOOKUP-003. Bad data only; the longest shipped word is 32 bytes. |
 
 ## Battle
 
@@ -205,7 +220,7 @@ Catalog of bugs in the Arcturus game and launcher source, with their status. **F
 | BUG-BATTLE-005 | the results screen never announces new skills for three tables | Fixed (char-id-vs-level switch fixed; the two duplicate level-1 entries are left as shipped because the intended levels are unknown) |
 | BUG-BATTLE-006 | surgical gloves are checked on the wrong caster when an enemy heals | Fixed |
 | BUG-BATTLE-007 | the target list offers enemies that are already dead, and orders keep a raw pointer to them | Fixed (fading 0x2750 and gone 0x2760 enemies are excluded from the target picker; mid-walk order handling is kept as shipped) |
-| BUG-BATTLE-008 | a hit on an enemy that is already dying restarts its death animation | Fixed |
+| BUG-BATTLE-008 | a hit on an enemy that is already dying restarts its death animation | Open. Reverted: later hits on a dying enemy, including double hits, are kept as shipped, and enough of them remove the enemy at once. The knock-out message `0x2739` still does not restart a death already under way. |
 | BUG-BATTLE-009 | mirrored RGBA sprite layers ignore the battle actor's width scale | Fixed |
 | BUG-BATTLE-010 | an enemy walking into skill range never gives up | Fixed |
 | BUG-BATTLE-011 | PainLoid's skill 8 plays but does nothing | Fixed |
@@ -315,6 +330,10 @@ Catalog of bugs in the Arcturus game and launcher source, with their status. **F
 | BUG-RES-031 | a book file too big to allocate crashes the reader | Fixed |
 | BUG-RES-032 | every book read leaks the whole file buffer | Fixed |
 | BUG-RES-033 | the script key lookup tests the global map against the world map's end | Fixed |
+| BUG-RES-034 | `CDataFile::Open` builds the path in `char path[80]` without a check | Open. Claude NEW-RES-001. Bad data only; the longest shipped path is 74 bytes. |
+| BUG-RES-035 | the bitmap run-length loops read one byte past the picture | Open. Claude NEW-RES-002. The byte is never used. |
+| BUG-RES-036 | 3D enemy `.rma` action tables: `GetModelName` is called before `IsDefined` and does not check the action, and a negative `#action` passes the unsigned size test | Open. Claude NEW-RMA-001. Bad data only. |
+| BUG-RES-037 | `MonsterTypeInfo()` leaves its numbers unset, so an unknown monster gets garbage stats, and the monster and item diary writes take index −1 for an unknown name | Open. Claude NEW-RES-003, remainder of BUG-MONSTER-001. The debug script `test-battle.scr` names three monsters that `monster.txt` does not have. |
 | BUG-MAGIC-001 | `GetMagicTypeInfo` returns a record for a bad index | Fixed |
 | BUG-MAGIC-002 | `#key` copies into a 4-byte field without a length check | Fixed |
 | BUG-MAGIC-003 | the two passes read lines of different lengths | Fixed |
@@ -345,6 +364,9 @@ Catalog of bugs in the Arcturus game and launcher source, with their status. **F
 | ID | Bug | Status |
 | --- | --- | --- |
 | BUG-LNCH-001 | `Bmp_Load` checks the BMP signature by comparing two string literals, so the header is never checked | Fixed |
+| BUG-LNCH-002 | the hardware dialog copies the display-driver name into `deviceName[0x28]` without a bound, and a name of 52 characters or more overwrites `useCompressedTexture` | Fixed. Claude NEW-LNCH-001. |
+| BUG-LNCH-003 | `ButtonObj::Expand` searches for `%` from the front again after each replacement, so a `%` in the install folder name loops forever | Fixed. Claude NEW-LNCH-002. |
+| BUG-LNCH-004 | `Stream_Open` copies the launcher path into `char local[128]` without a bound, so a launcher path of 128 characters or more overruns the stack at start-up | Fixed. Claude NEW-LNCH-003. |
 
 ## Fan-translation data
 
