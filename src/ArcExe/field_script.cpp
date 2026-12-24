@@ -1375,8 +1375,8 @@ void CArcturusFrame::RunScript(int line, std::string name, CIfStack* ifStack)
                 }
                 else if (tok[1] == "headerflick")
                 {
-                    // Bug: word 1 is the subcommand's own name.
-                    m_headerFlick = abs(tok.GetInt(1));
+                    // BUG-RSA-027: `sysex headerflick` reads its own name as the count.
+                    m_headerFlick = abs(tok.GetInt(2));
                 }
                 else if (tok[1] == "quake")
                 {

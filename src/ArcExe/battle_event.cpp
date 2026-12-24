@@ -1180,7 +1180,8 @@ void CArcturusFrame::RunBattleEvent(int line, std::stack<int>* ifStack, std::sta
                     m_headerFlick = 0;
                 }
                 else if (tok[1] == "headerflick")
-                    m_headerFlick = abs(tok.GetInt(1));
+                    // BUG-RSA-027: `sysex headerflick` reads its own name as the count.
+                    m_headerFlick = abs(tok.GetInt(2));
                 else if (tok[1] == "quake")
                 {
                     // BUG-BEV-002: sysex quake word-count checks were off by one, reading past tok on 3-4 word lines.
