@@ -359,6 +359,8 @@ void CSession::SkillEffect(int srcIndex, int srcIsPlayer, int dstIndex, int dstI
                 DST_ENEMY.m_speed = spd * 70 / 100;
             }
         }
+        // BUG-SKILL-020: refresh the turn gauge, as 0x15 does.
+        UpdateBattleSpeeds();
         break;
     case 0x2F:      // 50 %: gauge emptied
         if (Rand(100) < 50) {
@@ -396,6 +398,8 @@ void CSession::SkillEffect(int srcIndex, int srcIsPlayer, int dstIndex, int dstI
             DST_ENEMY.m_attack = atk * 150 / 100;
             DST_ENEMY.m_speed = spd * 150 / 100;
         }
+        // BUG-SKILL-020: refresh the turn gauge, as 0x15 does.
+        UpdateBattleSpeeds();
         break;
     case 0x39:      // gauge emptied
         if (dstIsPlayer) {
@@ -481,6 +485,8 @@ void CSession::SkillEffect(int srcIndex, int srcIsPlayer, int dstIndex, int dstI
             }
         }
         SKILL_STATUS(50, 0x01);
+        // BUG-SKILL-020: refresh the turn gauge, as 0x15 does.
+        UpdateBattleSpeeds();
         break;
     case 0x4A: SKILL_STATUS(10, 0x10); SKILL_STATUS(10, 0x08); break;
     case 0x4B: SKILL_STATUS(10, 0x40); SKILL_STATUS(10, 0x08); break;
@@ -902,6 +908,8 @@ void CSession::SkillEffect(int srcIndex, int srcIsPlayer, int dstIndex, int dstI
             // BUG-SKILL-018: skills 0xAC and 0xAE give an enemy a negative speed.
             DST_ENEMY.m_speed = spd * 50 / 100;
         }
+        // BUG-SKILL-020: refresh the turn gauge, as 0xAE does.
+        UpdateBattleSpeeds();
         break;
     case 0xAD:
         if (dstIsPlayer)
