@@ -402,7 +402,8 @@ void Pack_Free(struct PackFile *pack)
    A null operator new leaves the handle or the pack in place. */
 void *Stream_Open(const char *path, int size_hint)
 {
-    char local[128];
+    /* BUG-LNCH-004: the launcher path can be 0x104 bytes. */
+    char local[0x104];
 
     if (size_hint < 0) {
         BufFile *inner;
@@ -420,7 +421,8 @@ void *Stream_Open(const char *path, int size_hint)
         fclose(log);
     }
 #if defined(ARC_RELEASE_KOREAN)
-    strcpy(local, path);
+    strncpy(local, path, sizeof(local) - 1);
+    local[sizeof(local) - 1] = 0;
 #else
     {
         const char *src;
@@ -431,6 +433,8 @@ void *Stream_Open(const char *path, int size_hint)
         dst = local;
         do {
             c = *src;
+            if (dst == local + sizeof(local) - 1)
+                c = 0;
             *dst = c;
             src++;
             dst++;
