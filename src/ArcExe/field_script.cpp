@@ -1185,7 +1185,8 @@ void CArcturusFrame::RunScript(int line, std::string name, CIfStack* ifStack)
             {
                 ((CArcturusView*)GetView())->SetGoalYaw(((CArcturusView*)GetView())->GetYaw());
                 g_nextCameraAngle = ((CArcturusView*)GetView())->GetYaw();
-                g_nextCameraAngle += atoi(tok[1].c_str());
+                // BUG-FIELD-020: a bare `addangle` has no number, and tok[1] reports that as an error.
+                g_nextCameraAngle += tok.GetInt(1);
                 while (g_nextCameraAngle >= 360.0f)
                     g_nextCameraAngle -= 360.0f;
                 while (g_nextCameraAngle < 0.0f)
