@@ -1393,15 +1393,15 @@ void CArcturusFrame::RunScript(int line, std::string name, CIfStack* ifStack)
                     // BUG-FIELD-014: 3- and 4-word effect quake lines read out-of-range token indices.
                     else if (tok.size() < 4)
                     {
-                        m_quakeAxis = 0;
+                        m_quakeAxis = tok.GetInt(2);
                         m_quakeScale = 1.0f;
-                        m_quakeTime = tok.GetInt(2);
+                        m_quakeTime = 200;
                     }
                     else if (tok.size() < 5)
                     {
-                        m_quakeAxis = 0;
-                        m_quakeScale = tok.GetInt(2) / 100.0f;
-                        m_quakeTime = tok.GetInt(3);
+                        m_quakeAxis = tok.GetInt(2);
+                        m_quakeScale = tok.GetInt(3) / 100.0f;
+                        m_quakeTime = 200;
                     }
                     else
                     {
