@@ -170,12 +170,17 @@ int ButtonObj::Expand(const char *src, char *dst)
 {
     char temp[0x104];
     char *mark;
+    char *from;
     int drive;
 
     strcpy(dst, src);
-    while ((mark = strchr(dst, '%')) != 0) {
+    /* BUG-LNCH-003: continue after the '%' just handled. */
+    from = dst;
+    while ((mark = strchr(from, '%')) != 0) {
+        from = mark + 1;
         if (memcmp(mark, "%GAMEDIR", 8) == 0) {
             InstallPath_Read(temp, 0x104);
+            from = mark + strlen(temp);
             strcat(temp, mark + 8);
             strcpy(mark, temp);
         }
@@ -190,11 +195,13 @@ int ButtonObj::Expand(const char *src, char *dst)
                 drive = Disc_Find((int)(signed char)mark[5] - 0x30);
             }
             sprintf(temp, "%c:", drive);
+            from = mark + strlen(temp);
             strcat(temp, mark + 6);
             strcpy(mark, temp);
         }
         if (memcmp(mark, "%WINDIR", 7) == 0) {
             GetWindowsDirectoryA(temp, 0x104);
+            from = mark + strlen(temp);
             strcat(temp, mark + 7);
             strcpy(mark, temp);
         }
@@ -214,6 +221,7 @@ int ButtonObj::Expand(const char *src, char *dst)
 {
     char temp[0x208];
     char *mark;
+    char *from;
     int drive;
     const char *uninstall;
     unsigned uninstall_len;
@@ -224,12 +232,16 @@ int ButtonObj::Expand(const char *src, char *dst)
     (void)uninstall_len;
     memset(temp, 0, 0x208);
     path_move(dst, src);
+    /* BUG-LNCH-003: continue after the '%' just handled. */
+    from = dst;
     for (;;) {
-        mark = strchr(dst, '%');
+        mark = strchr(from, '%');
         if (mark == 0)
             return 1;
+        from = mark + 1;
         if (memcmp(mark, "%GAMEDIR", 8) == 0) {
             InstallPath_Read(temp, 0x208);
+            from = mark + strlen(temp);
             strcat(temp, mark + 8);
             path_move(mark, temp);
         }
@@ -244,11 +256,13 @@ int ButtonObj::Expand(const char *src, char *dst)
                 drive = Disc_Find((int)(signed char)mark[5] - 0x30);
             }
             sprintf(temp, "%c:", drive);
+            from = mark + strlen(temp);
             strcat(temp, mark + 6);
             path_move(mark, temp);
         }
         if (memcmp(mark, "%WINDIR", 7) == 0) {
             GetWindowsDirectoryA(temp, 0x208);
+            from = mark + strlen(temp);
             strcat(temp, mark + 7);
             path_move(mark, temp);
         }
@@ -256,6 +270,7 @@ int ButtonObj::Expand(const char *src, char *dst)
         uninstall_len = strlen(uninstall);
         if (memcmp(mark, uninstall, uninstall_len) == 0) {
             Uninstall_Read(temp, 0x208, mark + uninstall_len);
+            from = mark + strlen(temp);
             path_move(mark, temp);
         }
     }
