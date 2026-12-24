@@ -158,6 +158,7 @@ Catalog of bugs in the Arcturus game and launcher source, with their status. **F
 | BUG-SKILL-018 | skills `0xAC` and `0xAE` give an enemy a negative speed | Fixed |
 | BUG-SKILL-019 | the stolen-gold message gives the whole stolen amount as dropped | Fixed |
 | BUG-SKILL-020 | skills 0x2E, 0x38, 0x49 and 0xAC change speed without calling `UpdateBattleSpeeds`, so the turn gauge keeps the old speed until something else refreshes it | Fixed |
+| BUG-SKILL-021 | area skills test the caster's aimed-at fighter for "downed", not the fighter being hit, the skill copy of BUG-BATTLE-024 | Fixed |
 
 ## Session and characters
 
