@@ -1753,7 +1753,9 @@ void CArcturusFrame::DrawBattleCaption()
         if (!m_portrait.empty())
         {
             CBitmapRes* face = dynamic_cast<CBitmapRes*>(GetResMgr()->Get(m_portrait));
-            m_rc->DrawBitmap(m_rc->m_width - 320, m_rc->m_height - 480, face, 1);
+            // BUG-RSA-034: a missing portrait is a NULL bitmap.
+            if (face != 0)
+                m_rc->DrawBitmap(m_rc->m_width - 320, m_rc->m_height - 480, face, 1);
         }
         if (m_messageState == 3 || m_messageState == 6)
         {
