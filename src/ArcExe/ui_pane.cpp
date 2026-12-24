@@ -3208,7 +3208,8 @@ void UIScrapPane::Notify(UIObject* sender, int code, int a, int b)
                 for (int j = 0; j < count; j++) {
                     std::string tag = GetTag(line, j);
                     int num = g_scrapDict.Find(tag);
-                    if (g_session.m_scrapDiary[num] < 1)
+                    // BUG-DIARY-001: an unknown <%keyword%> gives -1.
+                    if (num >= 0 && g_session.m_scrapDiary[num] < 1)
                         g_session.SetScrap(num, 1);
                 }
                 m_text->AddText(g_scrapDict.m_pages[g_diaryList.m_ids[a]][k]);
