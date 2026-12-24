@@ -2247,10 +2247,9 @@ void UIMagicPane::Notify(UIObject* sender, int code, int a, int b)
         if (a != -1) {
             if (sender == &g_desktop->m_playerMenu) {
                 int why = 0;
-                // Bug: the cost is checked and paid for spell b
-                // (the target's row), not for the chosen spell a.
-                if (g_session.CanCast(g_session.GetPartySlot(g_curChar->m_charId), b, &why)) {
-                    g_session.PayMagicCost(g_session.GetPartySlot(g_curChar->m_charId), b);
+                // BUG-UI-010: a is the chosen spell, b is the target's row.
+                if (g_session.CanCast(g_session.GetPartySlot(g_curChar->m_charId), a, &why)) {
+                    g_session.PayMagicCost(g_session.GetPartySlot(g_curChar->m_charId), a);
                     g_session.SupportMagic(g_session.GetPartySlot(g_curChar->m_charId), 1, b, 1, a);
 #if defined(ARC_RELEASE_CHINA) || defined(ARC_FAMILY_2001)
                     PlayWave("\xb8\xb6\xb9\xfd\xbb\xe7\xbf\xeb(\xb4\xd9\xc0\xcc\xbe\xee\xb8\xae).wav");
@@ -2609,10 +2608,9 @@ void UISkillPane::Notify(UIObject* sender, int code, int a, int b)
     case 0x23:
         if (a != -1) {
             if (sender == &g_desktop->m_playerMenu) {
-                // Bug: as on the magic page, the cost is checked and
-                // paid for skill b (the target's row), not for skill a.
-                if (g_session.CanUseSkill(g_session.GetPartySlot(g_curChar->m_charId), b)) {
-                    g_session.PaySkillCost(g_session.GetPartySlot(g_curChar->m_charId), b);
+                // BUG-UI-010: a is the chosen skill, b is the target's row.
+                if (g_session.CanUseSkill(g_session.GetPartySlot(g_curChar->m_charId), a)) {
+                    g_session.PaySkillCost(g_session.GetPartySlot(g_curChar->m_charId), a);
                     g_session.SupportSkill(g_session.GetPartySlot(g_curChar->m_charId), 1, b, 1, a);
                 } else {
 #if defined(ARC_FAMILY_2001)
