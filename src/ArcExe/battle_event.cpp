@@ -1169,9 +1169,13 @@ void CArcturusFrame::RunBattleEvent(int line, std::stack<int>* ifStack, std::sta
                         time = tok.GetInt(4);
                     else
                         time = 50;
-                    m_capOn[slot] = 1;
-                    m_capTime[slot] = time;
-                    m_capText[slot] = tok[2];
+                    // BUG-RSA-028: `sysex header` does not check its slot number.
+                    if (slot >= 0 && slot < 5)
+                    {
+                        m_capOn[slot] = 1;
+                        m_capTime[slot] = time;
+                        m_capText[slot] = tok[2];
+                    }
                     m_fxCounter = fxCounter;
                     m_headerFlick = 0;
                 }

@@ -646,7 +646,7 @@ void CArcturusFrame::UpdateMacro()
                     else
                         time = 50;
                     // BUG-RSA-028: `sysex header` does not check its slot number.
-                    if (slot >= 0 && slot < 10)
+                    if (slot >= 0 && slot < 5)
                     {
                         m_capOn[slot] = 1;
                         m_capTime[slot] = time;
