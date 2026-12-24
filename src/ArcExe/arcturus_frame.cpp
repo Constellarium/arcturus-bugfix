@@ -2024,6 +2024,8 @@ void CArcturusFrame::Message(CActor* sender, int msg, int a, int b, int c)
             }
             else
             {
+                if (!g_session.IsEnemyStanding())
+                    break;
                 RunDecision(a, b);
                 m_game.m_actingMember = (CBattleActor*)sender;
                 m_game.m_turnMember = (CBattleActor*)sender;
